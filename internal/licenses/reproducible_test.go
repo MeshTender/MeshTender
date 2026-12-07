@@ -1,6 +1,9 @@
 package licenses
 
 import (
+	"fmt"
+	"go/build/constraint"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -351,5 +354,66 @@ func TestLintVersionsAgree(t *testing.T) {
 	if got < want {
 		t.Errorf("%s uses golangci-lint-action@v%d with golangci-lint v%s.x, which it cannot drive; "+
 			"v%d or newer is required", ciWorkflow, got, lintMajor, want)
+	}
+}
+
+// TestLintCoversEveryBuildTag fails when code sits behind a build tag the linter
+// doesn't set. golangci-lint, like go build, skips a file whose //go:build line
+// isn't satisfied, and says nothing about it: the browser e2e suite went
+// unlinted for as long as it existed, with lint green the whole time.
+func TestLintCoversEveryBuildTag(t *testing.T) {
+	cfg := stripYAMLComments(readRepoFile(t, ".golangci.yml"))
+	// No build-tags block is no tags, so the error below names what's unlinted.
+	linted := map[string]bool{}
+	if m := regexp.MustCompile(`(?m)^\s*build-tags:\s*\n((?:\s+-\s*\S+\s*\n)+)`).FindStringSubmatch(cfg); m != nil {
+		for _, tag := range regexp.MustCompile(`-\s*(\S+)`).FindAllStringSubmatch(m[1], -1) {
+			linted[tag[1]] = true
+		}
+	}
+
+	used := map[string][]string{} // tag -> files that use it
+	root := repoRoot(t)
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			// ref/ holds upstream sources cloned for reading, not our code.
+			if name := d.Name(); path != root && (strings.HasPrefix(name, ".") || name == "ref") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(path, ".go") {
+			return nil
+		}
+		src, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		for _, line := range strings.Split(string(src), "\n") {
+			if !constraint.IsGoBuild(line) {
+				continue
+			}
+			expr, err := constraint.Parse(line)
+			if err != nil {
+				return fmt.Errorf("%s: %w", path, err)
+			}
+			rel, _ := filepath.Rel(root, path)
+			expr.Eval(func(tag string) bool {
+				used[tag] = append(used[tag], rel)
+				return true
+			})
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for tag, files := range used {
+		if !linted[tag] {
+			t.Errorf("build tag %q (in %s) is missing from run.build-tags in .golangci.yml, so "+
+				"golangci-lint skips those files", tag, strings.Join(files, ", "))
+		}
 	}
 }

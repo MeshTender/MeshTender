@@ -2,6 +2,11 @@ version: "2"
 
 run:
   timeout: 5m
+  # The browser e2e suite (internal/e2e) is all behind this tag, so without it
+  # the package is never linted. No file is excluded by the tag (there is no
+  # `!browser`), so this only adds files.
+  build-tags:
+    - browser
 
 issues:
   # Report everything; the defaults (max-same-issues: 3, max-issues-per-linter:
