@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	meshcore "github.com/meshcore-go/meshcore-go"
+	meshcore "github.com/OwlShack/meshcore-go"
 )
 
 // ErrNotAdvert is returned by DecodeAdvert for any other packet type — most

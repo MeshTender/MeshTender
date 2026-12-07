@@ -4,9 +4,10 @@ package observetest
 
 import (
 	"crypto/rand"
+	"strings"
 	"testing"
 
-	meshcore "github.com/meshcore-go/meshcore-go"
+	meshcore "github.com/OwlShack/meshcore-go"
 )
 
 // NewIdentity generates a fresh MeshCore identity.
@@ -67,7 +68,14 @@ func (a Advert) Packet(t testing.TB, id meshcore.LocalIdentity, ts uint32) []byt
 	}
 	if a.Scope != "" {
 		pkt.Header = meshcore.MakeHeader(meshcore.RouteTypeTransportFlood, meshcore.PayloadTypeAdvert, 0)
-		pkt.TransportCode1 = meshcore.NewRegionFromHashtag(a.Scope).CalcTransportCode(pkt)
+		// A "$" private region has a secret key a repeater loads separately; a key
+		// derived from its name stands in for it, so a test can check that the name
+		// alone never matches it.
+		region := meshcore.NewRegion(a.Scope)
+		if strings.HasPrefix(a.Scope, "$") {
+			region = meshcore.NewRegionFromKey(a.Scope, meshcore.DeriveRegionKey(a.Scope))
+		}
+		pkt.TransportCode1 = region.CalcTransportCode(pkt)
 	}
 	raw, err := pkt.ToBytes()
 	if err != nil {

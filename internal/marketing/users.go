@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"sort"
 
+	meshcore "github.com/OwlShack/meshcore-go"
 	"github.com/go-chi/chi/v5"
-	meshcore "github.com/meshcore-go/meshcore-go"
 
 	"github.com/MeshTender/MeshTender/internal/auth"
 	"github.com/MeshTender/MeshTender/internal/store"

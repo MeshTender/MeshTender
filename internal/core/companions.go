@@ -6,8 +6,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	meshcore "github.com/OwlShack/meshcore-go"
 	"github.com/go-chi/chi/v5"
-	meshcore "github.com/meshcore-go/meshcore-go"
 
 	"github.com/MeshTender/MeshTender/internal/ingest"
 	"github.com/MeshTender/MeshTender/internal/store"

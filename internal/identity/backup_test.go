@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	meshcore "github.com/meshcore-go/meshcore-go"
+	meshcore "github.com/OwlShack/meshcore-go"
 
 	"github.com/MeshTender/MeshTender/internal/secretbox"
 )
@@ -19,7 +19,7 @@ func newSealedIdentity(t *testing.T, key [32]byte) (pubHex string, sealedSeed []
 	if err != nil {
 		t.Fatalf("generate identity: %v", err)
 	}
-	seed := local.Seed()
+	seed, _ := local.Seed()
 	sealed, err := secretbox.Seal(key, seed[:])
 	if err != nil {
 		t.Fatalf("seal seed: %v", err)

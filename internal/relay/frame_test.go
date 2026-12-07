@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	meshcore "github.com/meshcore-go/meshcore-go"
+	meshcore "github.com/OwlShack/meshcore-go"
 )
 
 var update = flag.Bool("update", false, "rewrite testdata/tx_v1_vectors.json")
@@ -143,7 +143,7 @@ type vector struct {
 func goldenVectors(t *testing.T) []vector {
 	t.Helper()
 	signer, target := seededIdentity("signer"), seededIdentity("target")
-	seed := signer.Seed()
+	seed, _ := signer.Seed()
 	cases := []struct {
 		name   string
 		id     uint32

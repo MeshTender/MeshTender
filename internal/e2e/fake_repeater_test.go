@@ -12,10 +12,10 @@ import (
 	"testing"
 	"time"
 
+	meshcore "github.com/OwlShack/meshcore-go"
 	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/cdproto/runtime"
 	"github.com/chromedp/chromedp"
-	meshcore "github.com/meshcore-go/meshcore-go"
 )
 
 // fakeRepeaterJS stands in for navigator.serial with one port wired to a fake

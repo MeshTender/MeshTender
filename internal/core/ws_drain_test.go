@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
+	meshcore "github.com/OwlShack/meshcore-go"
 	"github.com/coder/websocket"
-	meshcore "github.com/meshcore-go/meshcore-go"
 
 	"github.com/MeshTender/MeshTender/internal/identity"
 	"github.com/MeshTender/MeshTender/internal/store"

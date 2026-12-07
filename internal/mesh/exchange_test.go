@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	meshcore "github.com/meshcore-go/meshcore-go"
+	meshcore "github.com/OwlShack/meshcore-go"
 )
 
 // fakeModem stands in for a KISS modem + repeater: it drops the first dropN
@@ -225,7 +225,7 @@ func TestExchangerScopesFloods(t *testing.T) {
 	server := mustIdentity(t)
 	repeater := mustIdentity(t)
 	shared, _ := repeater.SharedSecret(server.Identity)
-	region := meshcore.NewRegionFromHashtag("wny")
+	region := meshcore.NewRegion("wny")
 
 	type sent struct {
 		route  byte

@@ -22,7 +22,7 @@ bundler, no build step for assets.
   ephemeral migrated DB per test.
 - `internal/mesh/`, `internal/identity/`, `internal/geo/` — MeshCore packet
   exchange, server identity, geofencing.
-- MeshCore binding: `github.com/meshcore-go/meshcore-go`.
+- MeshCore binding: `github.com/OwlShack/meshcore-go`.
 
 Run/lint/etc. via mise: `mise run dev` (serves on the configured hosts),
 `mise run lint`, `mise run seed`, `mise run reset`, `mise run e2e`. Dev uses
@@ -54,7 +54,7 @@ firmware (C++)** and the `meshcore-go` library — not by our comments, not by
 memory, not by a guess.
 
 - Read `meshcore-go` source:
-  `go list -m -f '{{.Dir}}' github.com/meshcore-go/meshcore-go`.
+  `go list -m -f '{{.Dir}}' github.com/OwlShack/meshcore-go`.
 - For firmware truth, clone it and read the C++:
   `git clone --depth 1 https://github.com/meshcore-dev/MeshCore.git` (key files:
   `src/Mesh.h`, `src/Packet.cpp`, `src/helpers/AdvertDataHelpers.h`,

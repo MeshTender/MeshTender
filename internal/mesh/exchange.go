@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	meshcore "github.com/meshcore-go/meshcore-go"
+	meshcore "github.com/OwlShack/meshcore-go"
 )
 
 // ErrNoReply is returned by an exchange when no reply arrived after all retries.

@@ -13,7 +13,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	meshcore "github.com/meshcore-go/meshcore-go"
+	meshcore "github.com/OwlShack/meshcore-go"
 )
 
 // firmwareGroupPayload builds a GRP_TXT payload the way the firmware does,
@@ -169,7 +169,7 @@ func TestScopedGroupText(t *testing.T) {
 	if want := binary.LittleEndian.Uint16(mac.Sum(nil)); pkt.TransportCode1 != want {
 		t.Errorf("transport code = %#x, want %#x", pkt.TransportCode1, want)
 	}
-	if !meshcore.NewRegionFromHashtag("us-ny").MatchesPacket(pkt) {
+	if !meshcore.NewRegion("us-ny").MatchesPacket(pkt) {
 		t.Error("a repeater with region us-ny wouldn't match it")
 	}
 	if got, ok := DecodeGroupText(raw, ch); !ok || got.Text != "hi" {

@@ -14,7 +14,7 @@ import (
 	"fmt"
 	"strings"
 
-	meshcore "github.com/meshcore-go/meshcore-go"
+	meshcore "github.com/OwlShack/meshcore-go"
 )
 
 // Kind is the last topic segment: what the message carries.

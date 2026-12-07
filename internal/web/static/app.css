@@ -191,29 +191,14 @@ code.pubkey {
 .ev-sent { color: var(--tblr-azure); }
 .ev-reply, .ev-message { color: var(--tblr-body-color); white-space: pre-wrap; }
 
-/* ---------- Badge contrast (dark) ----------
-   Tabler's light "-lt" badges set their text to the full-strength brand color
-   over a 10%-opacity tint, which is too dark for this small status text on the dark
-   theme. The list below is maintained by TestContrastMeetsWCAGAA rather than by eye,
-   and re-checked on Tabler 1.7.1: without these, purple measures 2.88:1 and azure,
-   teal and orange about 4.25:1. (1.7's palette fixed links and inactive tabs, whose overrides
-   are gone.)
-
-   Where Tabler defines a dark-theme *-text-emphasis value, use it; the rest are mixed
-   toward white against their own palette variable, so they stay tied to the palette
-   instead of becoming hand-picked hexes. */
-.badge.bg-purple-lt { color: #d98fe6 !important; }
-.badge.bg-secondary-lt { color: var(--tblr-secondary-text-emphasis) !important; }
-.badge.bg-blue-lt { color: var(--tblr-primary-text-emphasis) !important; }
-.badge.bg-azure-lt { color: color-mix(in srgb, var(--tblr-azure) 80%, #fff) !important; }
-.badge.bg-teal-lt { color: color-mix(in srgb, var(--tblr-teal) 80%, #fff) !important; }
-.badge.bg-orange-lt { color: color-mix(in srgb, var(--tblr-orange) 80%, #fff) !important; }
-
-/* Tabler's danger button pairs its off-white foreground (#f9fafb) with the danger red,
-   which measures 4.46:1 — just under the 4.5:1 floor. Pure white reaches 4.66:1 without
-   touching the button's color. */
-.btn-danger {
-  color: #fff;
+/* ---------- Solid buttons ----------
+   Tabler 1.8 paints a white sheen over solid buttons (--tblr-btn-gradient, 12% white at
+   the top fading out). On our dark theme it lifts the background behind button text
+   below WCAG AA: primary measures about 4.2:1 mid-button and 3.9:1 at the top, where
+   the flat color measures 4.7:1. TestContrastMeetsWCAGAA measures the gradient, so it
+   will say if a future Tabler makes this unnecessary. */
+.btn {
+  --tblr-btn-gradient: none;
 }
 
 /* ---------- MapLibre map (dark) ---------- */

@@ -16,8 +16,8 @@ import (
 	"errors"
 	"sync"
 
+	"github.com/OwlShack/meshcore-go/hardware"
 	"github.com/coder/websocket"
-	"github.com/meshcore-go/meshcore-go/hardware"
 )
 
 // maxKissBuffer bounds the inbound reassembly buffer. A single KISS frame carries

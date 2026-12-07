@@ -8,7 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	meshcore "github.com/meshcore-go/meshcore-go"
+	meshcore "github.com/OwlShack/meshcore-go"
 )
 
 // Channel messages (GRP_TXT) are what a MeshCore companion shows in a channel:
@@ -45,8 +45,8 @@ func PublicChannel() Channel {
 
 // HashtagChannel is a public "#name" channel, keyed by its name.
 func HashtagChannel(name string) Channel {
-	e := meshcore.NewChannelFromHashtag(name)
-	return Channel{PSK: e.PSK, Hash: e.Hash}
+	psk := meshcore.DeriveHashtagPSK(meshcore.NormalizeHashtag(name))
+	return PrivateChannel(psk)
 }
 
 // PrivateChannel is a channel with a shared secret key.
@@ -65,7 +65,7 @@ func RegionScope(token string) (meshcore.RegionKey, error) {
 	if strings.HasPrefix(token, "$") {
 		return meshcore.RegionKey{}, ErrPrivateRegion
 	}
-	return meshcore.NewRegionFromHashtag(token).Key, nil
+	return meshcore.NewRegion(token).Key, nil
 }
 
 // GroupTextRoom is how many bytes of text fit in one message from sender.

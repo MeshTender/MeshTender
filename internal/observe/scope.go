@@ -1,6 +1,6 @@
 package observe
 
-import meshcore "github.com/meshcore-go/meshcore-go"
+import meshcore "github.com/OwlShack/meshcore-go"
 
 // Scope is the flood scope a packet was sent with.
 type Scope struct {
@@ -16,14 +16,16 @@ type Scope struct {
 // The transport code is HMAC(SHA256("#"+name)[:16], type ‖ payload) truncated
 // to 16 bits, so the name can't be read back — only tested, one candidate at
 // a time. A bare name gets the implicit '#' just as the firmware's
-// RegionMap::getTransportKeysFor gives it. raw that doesn't parse is unscoped.
+// RegionMap::getTransportKeysFor gives it, and a private "$" name gets no key
+// (its key is a secret, not derived from the name), so it never matches. raw
+// that doesn't parse is unscoped.
 func MatchScope(raw []byte, candidates []string) Scope {
 	pkt, err := meshcore.PacketFromBytes(raw)
 	if err != nil || pkt.RouteType() != meshcore.RouteTypeTransportFlood || pkt.TransportCode1 == 0 {
 		return Scope{}
 	}
 	for _, name := range candidates {
-		if meshcore.NewRegionFromHashtag(name).MatchesPacket(pkt) {
+		if meshcore.NewRegion(name).MatchesPacket(pkt) {
 			return Scope{Scoped: true, Region: name}
 		}
 	}

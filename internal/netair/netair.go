@@ -12,7 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	meshcore "github.com/meshcore-go/meshcore-go"
+	meshcore "github.com/OwlShack/meshcore-go"
 
 	"github.com/MeshTender/MeshTender/internal/mesh"
 	"github.com/MeshTender/MeshTender/internal/secretbox"

@@ -11,8 +11,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	meshcore "github.com/OwlShack/meshcore-go"
 	mqtt "github.com/eclipse/paho.mqtt.golang"
-	meshcore "github.com/meshcore-go/meshcore-go"
 
 	"github.com/MeshTender/MeshTender/internal/secretbox"
 	"github.com/MeshTender/MeshTender/internal/store"

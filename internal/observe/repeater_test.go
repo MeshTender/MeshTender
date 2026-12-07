@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	meshcore "github.com/meshcore-go/meshcore-go"
+	meshcore "github.com/OwlShack/meshcore-go"
 
 	"github.com/MeshTender/MeshTender/internal/observe/observetest"
 )
@@ -76,7 +76,7 @@ func TestDecodeAdvertHashSizeAtOrigin(t *testing.T) {
 func TestMatchScope(t *testing.T) {
 	t.Parallel()
 	id := newIdentity(t)
-	cands := []string{"wny", "buf", "roc"}
+	cands := []string{"wny", "buf", "roc", "$priv"}
 	cases := []struct {
 		name string
 		adv  observetest.Advert
@@ -89,6 +89,9 @@ func TestMatchScope(t *testing.T) {
 		{"unknown", observetest.Advert{Type: "REPEATER", Scope: "syr"}, Scope{Scoped: true}},
 		// Region names are case-sensitive in the key derivation.
 		{"case", observetest.Advert{Type: "REPEATER", Scope: "BUF"}, Scope{Scoped: true}},
+		// A private "$" region's key is a secret, not derived from its name as
+		// a public one is, so naming it can't identify the scope.
+		{"private", observetest.Advert{Type: "REPEATER", Scope: "$priv"}, Scope{Scoped: true}},
 	}
 	for _, c := range cases {
 		if got := MatchScope(c.adv.Packet(t, id, 1_790_000_000), cands); got != c.want {

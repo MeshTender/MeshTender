@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
+	meshcore "github.com/OwlShack/meshcore-go"
+	"github.com/OwlShack/meshcore-go/hardware"
 	"github.com/coder/websocket"
-	meshcore "github.com/meshcore-go/meshcore-go"
-	"github.com/meshcore-go/meshcore-go/hardware"
 
 	"github.com/MeshTender/MeshTender/internal/config"
 	"github.com/MeshTender/MeshTender/internal/identity"
@@ -302,7 +302,7 @@ func TestNetModemSession(t *testing.T) {
 	if gt.Sender != "Net Control" || gt.Text != "Copied: @[Xero T1]" {
 		t.Fatalf("acknowledgement = %+v", gt)
 	}
-	if !meshcore.NewRegionFromHashtag("us-ny").MatchesPacket(pkt) {
+	if !meshcore.NewRegion("us-ny").MatchesPacket(pkt) {
 		t.Error("acknowledgement isn't scoped to us-ny")
 	}
 	m.waitStatus("sent")

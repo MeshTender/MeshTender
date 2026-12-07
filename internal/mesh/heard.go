@@ -3,7 +3,7 @@ package mesh
 import (
 	"bytes"
 
-	meshcore "github.com/meshcore-go/meshcore-go"
+	meshcore "github.com/OwlShack/meshcore-go"
 )
 
 // Heard is what a packet some observer heard is to MeshTender. Observers

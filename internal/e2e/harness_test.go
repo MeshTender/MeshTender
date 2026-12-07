@@ -45,6 +45,7 @@ import (
 	"testing"
 	"time"
 
+	meshcore "github.com/OwlShack/meshcore-go"
 	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/cdproto/input"
 	cdplog "github.com/chromedp/cdproto/log"
@@ -53,7 +54,6 @@ import (
 	"github.com/chromedp/cdproto/runtime"
 	"github.com/chromedp/cdproto/security"
 	"github.com/chromedp/chromedp"
-	meshcore "github.com/meshcore-go/meshcore-go"
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/MeshTender/MeshTender/internal/auth"

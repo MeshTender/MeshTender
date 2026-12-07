@@ -10,7 +10,7 @@ import (
 	"fmt"
 	"time"
 
-	meshcore "github.com/meshcore-go/meshcore-go"
+	meshcore "github.com/OwlShack/meshcore-go"
 )
 
 // respLoginOK is the firmware's RESP_SERVER_LOGIN_OK code (offset 4 of the

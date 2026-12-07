@@ -14,6 +14,7 @@ import (
 	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 
+	"github.com/MeshTender/MeshTender/internal/observe/observetest"
 	"github.com/MeshTender/MeshTender/internal/store"
 )
 
@@ -85,28 +86,61 @@ const contrastProbe = `(() => {
   }
 
   // --- the background a pixel of text actually sits on ---------------------------
-  // Walks ancestors compositing translucent layers until something opaque is found.
-  // Returns null when an ancestor paints an image or gradient, since the effective
-  // color then isn't knowable from computed style alone.
+  // Walks ancestors compositing translucent layers until something opaque is found,
+  // and returns every background the text can sit on. That is one color, unless an
+  // ancestor paints a gradient of plain color stops (Tabler 1.8 puts a white sheen on
+  // solid buttons): then it is one color per stop, each composited in place, and the
+  // caller takes the worst, since a stop's color is where contrast is lowest or
+  // highest. Returns null when an ancestor paints an image, or a gradient this can't
+  // read, since the effective color then isn't knowable from computed style alone.
+  function gradientStops(bi) {
+    const m = bi.match(/^(?:repeating-)?(?:linear|radial|conic)-gradient\((.*)\)$/);
+    if (!m) return null;
+    const args = [];
+    let depth = 0, cur = "";
+    for (const ch of m[1]) {
+      if (ch === "(") depth++;
+      if (ch === ")") depth--;
+      if (ch === "," && depth === 0) { args.push(cur.trim()); cur = ""; } else cur += ch;
+    }
+    args.push(cur.trim());
+    const stops = [];
+    for (const arg of args) {
+      const tok = arg.match(/^(?:[a-z-]+\((?:[^()]|\([^()]*\))*\)|#[0-9a-f]+|[a-z]+)/i);
+      const c = tok && parse(tok[0]);
+      if (c) stops.push(c);
+      else if (!/^(to\s|-?[\d.]+(deg|grad|rad|turn)\b|circle|ellipse|closest|farthest|from\s|at\s)/i.test(arg)) return null;
+    }
+    return stops.length ? stops : null;
+  }
   function backdrop(el) {
-    let layers = [];
-    for (let n = el; n; n = n.parentElement) {
+    const layers = []; // nearest the text first; GRADIENT marks where the stops go
+    const GRADIENT = {};
+    let stops = null;
+    let opaque = false;
+    for (let n = el; n && !opaque; n = n.parentElement) {
       const cs = getComputedStyle(n);
-      if (cs.backgroundImage && cs.backgroundImage !== "none") return null;
+      if (cs.backgroundImage && cs.backgroundImage !== "none") {
+        // An image paints above its own element's background color.
+        if (stops) return null; // two gradients: not worth modeling
+        stops = gradientStops(cs.backgroundImage);
+        if (!stops) return null;
+        layers.push(GRADIENT);
+      }
       const c = parse(cs.backgroundColor);
       if (!c || c.a === 0) continue;
       layers.push(c);
-      if (c.a === 1) {
-        // Composite from the opaque base upward.
-        let base = layers.pop();
-        while (layers.length) base = over(layers.pop(), base);
-        return base;
-      }
+      opaque = c.a === 1;
     }
-    if (!layers.length) return { r: 255, g: 255, b: 255, a: 1 }; // canvas default
-    let base = { r: 255, g: 255, b: 255, a: 1 };
-    while (layers.length) base = over(layers.pop(), base);
-    return base;
+    const composite = (stop) => {
+      let base = { r: 255, g: 255, b: 255, a: 1 }; // canvas default, if nothing opaque
+      for (let i = layers.length - 1; i >= 0; i--) {
+        const l = layers[i] === GRADIENT ? stop : layers[i];
+        base = i === layers.length - 1 && l.a === 1 ? l : over(l, base);
+      }
+      return base;
+    };
+    return stops ? stops.map(composite) : [composite(null)];
   }
 
   function path(el) {
@@ -122,6 +156,8 @@ const contrastProbe = `(() => {
 
   const out = [];
   const unparsed = new Set();
+  const covered = new Set(); // color classes on measured text; see guardedColorClasses
+
   let checked = 0;
   const seen = new Set();
   document.querySelectorAll("*").forEach((el) => {
@@ -149,15 +185,20 @@ const contrastProbe = `(() => {
       unparsed.add(cs.color);
       return;
     }
-    const bg = backdrop(el);
-    if (!bg) return; // genuinely unknowable: an ancestor paints an image or gradient
+    const bgs = backdrop(el);
+    if (!bgs) return; // genuinely unknowable: an ancestor paints an image
 
     checked++;
+    el.classList.forEach((c) => { if (/^(bg-[a-z]+-lt|btn-[a-z]+)$/.test(c)) covered.add(c); });
     const size = parseFloat(cs.fontSize);
     const weight = Number(cs.fontWeight) || 400;
     const large = size >= 24 || (size >= 18.66 && weight >= 700);
     const required = large ? 3 : 4.5;
-    const got = ratio(over(fg, bg), bg);
+    let got = Infinity, bg = null;
+    for (const b of bgs) {
+      const r = ratio(over(fg, b), b);
+      if (r < got) { got = r; bg = b; }
+    }
     if (got >= required) return;
 
     const key = path(el) + "|" + cs.color + "|" + own.slice(0, 20);
@@ -173,7 +214,7 @@ const contrastProbe = `(() => {
       FontPx: size,
     });
   });
-  return JSON.stringify({ Checked: checked, Failures: out, Location: location.href, Title: document.title, Unparsed: Array.from(unparsed) });
+  return JSON.stringify({ Checked: checked, Failures: out, Location: location.href, Title: document.title, Unparsed: Array.from(unparsed), Covered: Array.from(covered) });
 })()`
 
 type contrastFailure struct {
@@ -189,9 +230,8 @@ type contrastFailure struct {
 //
 // This is the check that makes shipping a single dark theme defensible: WCAG has no
 // requirement to offer two color schemes, but it does require the one you ship to meet
-// AA — 4.5:1 for body text, 3:1 for large text. That had never been verified, and the
-// stylesheet already carried a hand-picked color added to fix a contrast problem
-// (.badge.bg-purple-lt) with nothing guarding it.
+// AA — 4.5:1 for body text, 3:1 for large text. Tabler upgrades move the palette, so
+// app.css overrides come and go with them; this is what says which are still needed.
 //
 // Deliberately measured in a browser rather than read from CSS: the foreground is often
 // translucent, the background usually comes from an ancestor, and both resolve from CSS
@@ -208,6 +248,10 @@ func TestContrastMeetsWCAGAA(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatalf("create repeater: %v", err)
+	}
+	// An unconfirmed companion puts a "Not heard yet" bg-orange-lt badge on the nodes page.
+	if _, err := srv.store.CreateCompanion(srv.ctx, user.ID, "Contrast Companion", observetest.NewIdentity(t).String()); err != nil {
+		t.Fatalf("create companion: %v", err)
 	}
 	org, err := srv.store.CreateOrg(srv.ctx, "Contrast Org", user.ID)
 	if err != nil {
@@ -255,6 +299,8 @@ func TestContrastMeetsWCAGAA(t *testing.T) {
 		{"app repeater people", srv.appURL + "/repeaters/" + rep.PublicID + "/settings/people"},
 		{"app repeater orgs", srv.appURL + "/repeaters/" + rep.PublicID + "/settings/organizations"},
 		{"app repeater details", srv.appURL + "/repeaters/" + rep.PublicID + "/settings"},
+		// Only the confirmation page (GET); its btn-danger submit is what's measured.
+		{"app delete repeater", srv.appURL + "/repeaters/" + rep.PublicID + "/delete"},
 		{"app my orgs", srv.appURL + "/orgs"},
 		{"app org", srv.appURL + "/orgs/" + org.Slug},
 		{"app org MQTT settings", srv.appURL + "/orgs/" + org.Slug + "/settings/mqtt"},
@@ -269,6 +315,7 @@ func TestContrastMeetsWCAGAA(t *testing.T) {
 	defer cancel()
 
 	total, pages := 0, 0
+	covered := map[string]bool{}
 	measure := func(label, url string, auth bool) {
 		pages++
 		actions := []chromedp.Action{network.Enable(), cdplog.Enable()}
@@ -296,6 +343,7 @@ func TestContrastMeetsWCAGAA(t *testing.T) {
 			Location string
 			Title    string
 			Unparsed []string
+			Covered  []string
 		}
 		if err := json.Unmarshal([]byte(raw), &result); err != nil {
 			t.Errorf("%s: decode probe output: %v", label, err)
@@ -315,6 +363,9 @@ func TestContrastMeetsWCAGAA(t *testing.T) {
 		if len(result.Unparsed) > 0 {
 			t.Errorf("%s: color syntax the probe can't read, so those elements went "+
 				"unchecked: %v", label, result.Unparsed)
+		}
+		for _, c := range result.Covered {
+			covered[c] = true
 		}
 		t.Logf("%-18s %3d elements checked", label, result.Checked)
 		if len(result.Failures) == 0 {
@@ -342,6 +393,20 @@ func TestContrastMeetsWCAGAA(t *testing.T) {
 	if total > 0 {
 		t.Logf("%d contrast failure(s) across %d pages", total, pages)
 	}
+	// A pass only means something for the colors the pages actually rendered. These
+	// once needed app.css overrides, and now rely on Tabler's own colors, so losing
+	// one from every page above would let a regression through unmeasured.
+	for _, c := range guardedColorClasses {
+		if !covered[c] {
+			t.Errorf("no page above renders measurable text with .%s, so its contrast went unchecked", c)
+		}
+	}
+}
+
+// guardedColorClasses are the color classes whose contrast this test must measure.
+var guardedColorClasses = []string{
+	"bg-purple-lt", "bg-secondary-lt", "bg-blue-lt", "bg-azure-lt", "bg-teal-lt", "bg-orange-lt",
+	"btn-danger",
 }
 
 // pageAtRest holds once a page has loaded, its fonts are in, and nothing is

@@ -17,8 +17,8 @@ import (
 	"testing"
 	"time"
 
+	meshcore "github.com/OwlShack/meshcore-go"
 	"github.com/eclipse/paho.mqtt.golang/packets"
-	meshcore "github.com/meshcore-go/meshcore-go"
 
 	"github.com/MeshTender/MeshTender/internal/mqtttest"
 	"github.com/MeshTender/MeshTender/internal/observe/observetest"

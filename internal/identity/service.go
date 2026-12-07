@@ -8,7 +8,7 @@ import (
 	"errors"
 	"fmt"
 
-	meshcore "github.com/meshcore-go/meshcore-go"
+	meshcore "github.com/OwlShack/meshcore-go"
 
 	"github.com/MeshTender/MeshTender/internal/secretbox"
 	"github.com/MeshTender/MeshTender/internal/store"
@@ -74,7 +74,12 @@ func create(ctx context.Context, st *store.Store, masterKey [32]byte) (*Service,
 	if err != nil {
 		return nil, fmt.Errorf("generate identity: %w", err)
 	}
-	seed := local.Seed()
+	seed, ok := local.Seed()
+	if !ok {
+		// GenerateLocalIdentity always makes a seeded identity; only an imported
+		// expanded key lacks one, and that can't be stored as a seed.
+		return nil, errors.New("generated identity has no seed")
+	}
 	sealed, err := secretbox.Seal(masterKey, seed[:])
 	if err != nil {
 		return nil, fmt.Errorf("seal seed: %w", err)

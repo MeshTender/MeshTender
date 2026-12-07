@@ -16,11 +16,11 @@ module list is scanned from the module graph.
 The following third-party code and artwork is redistributed as part of
 MeshTender — compiled into the binary via `go:embed` and served to browsers.
 
-### htmx 2.0.10 — 0BSD
+### htmx 2.0.11 — 0BSD
 
 - Homepage: <https://htmx.org>
-- Source: https://cdn.jsdelivr.net/npm/htmx.org@2.0.10/dist/htmx.min.js
-- File: `internal/web/static/htmx.min.js` (sha256 `71ea67185bfa8c98c39d31717c6fce5d852370fcdfd129db4543774d3145c0de`)
+- Source: https://cdn.jsdelivr.net/npm/htmx.org@2.0.11/dist/htmx.min.js
+- File: `internal/web/static/htmx.min.js` (sha256 `d6fdc75f204e6bdefa99b69bf1e6d4ac69b8a364f77929f45c13476b4000f717`)
 
 ```
 Zero-Clause BSD
@@ -167,11 +167,11 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### Terra Draw 1.32.3 — MIT
+### Terra Draw 1.40.0 — MIT
 
 - Homepage: <https://github.com/JamesLMilner/terra-draw>
-- Source: https://cdn.jsdelivr.net/npm/terra-draw@1.32.3/dist/terra-draw.umd.js
-- File: `internal/web/static/terra-draw.js` (sha256 `1d6fcaf87f34ec1515e7f960d39915be83365e1c521bdc10e64e25071df7a18d`)
+- Source: https://cdn.jsdelivr.net/npm/terra-draw@1.40.0/dist/terra-draw.umd.js
+- File: `internal/web/static/terra-draw.js` (sha256 `04e16f3e1300a1e8a235c76d95e9144fb293d3c800720bb4b79638592c1f6434`)
 - Modified: Hand-restored banner (the upstream UMD bundle ships none) and a stripped trailing sourceMappingURL comment. Body is byte-identical to upstream.
 - Note: Drives polygon drawing and editing on the region area editor, replacing Leaflet-Geoman. Headless by design — it renders shapes into the map and ships no toolbar UI, so the controls are ours (see regionmap.js and config_region_area.html). The npm package ships no LICENSE file; the text here is the one at the root of the monorepo that publishes it, which the adapter shares.
 
@@ -185,11 +185,11 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### Terra Draw MapLibre GL adapter 1.4.1 — MIT
+### Terra Draw MapLibre GL adapter 1.5.0 — MIT
 
 - Homepage: <https://github.com/JamesLMilner/terra-draw>
-- Source: https://cdn.jsdelivr.net/npm/terra-draw-maplibre-gl-adapter@1.4.1/dist/terra-draw-maplibre-gl-adapter.umd.js
-- File: `internal/web/static/terra-draw-maplibre-gl-adapter.js` (sha256 `ac90d8efe1d367e483e11decdffc421a7150d57686aec016b261f3f32e49bec7`)
+- Source: https://cdn.jsdelivr.net/npm/terra-draw-maplibre-gl-adapter@1.5.0/dist/terra-draw-maplibre-gl-adapter.umd.js
+- File: `internal/web/static/terra-draw-maplibre-gl-adapter.js` (sha256 `3307ac402175bb3b1692059a7631fec3040ca8a2317c9796ab1583998d0a01e6`)
 - Modified: Hand-restored banner (the upstream UMD bundle ships none) and a stripped trailing sourceMappingURL comment. Body is byte-identical to upstream.
 - Note: Published from the same monorepo as Terra Draw and under the same root MIT license, which is why the two license texts here are identical.
 
@@ -1240,15 +1240,15 @@ OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
 PERFORMANCE OF THIS SOFTWARE.
 ```
 
-### Tabler 1.7.1 — MIT
+### Tabler 1.8.1 — MIT
 
 - Homepage: <https://tabler.io>
-- Source: https://registry.npmjs.org/@tabler/core/-/core-1.7.1.tgz (dist/css/tabler.min.css, dist/css/tabler-themes.min.css, dist/js/tabler.min.js)
-- File: `internal/web/static/tabler.min.js` (sha256 `0c804e9d4d33f0c3847fcc1a4d593563894237682fd1d7eeea66a48a4a4a8ad3`)
-- File: `internal/web/static/tabler.min.css` (sha256 `413912dcb8c951ba1ec7272b6611259a1fdb225425738da2b83a20d93855fd33`)
-- File: `internal/web/static/tabler-themes.min.css` (sha256 `fb2852041d45aceb0fd62825db812722b1616f701a749bf4f28ea096a0416f72`)
-- Modified: All three have their trailing sourceMappingURL comment stripped, since the .map files are not vendored. tabler.min.js also gets a hand-restored banner, after Tabler's own, for the Bootstrap and Popper code it bundles: Tabler 1.5+ builds Bootstrap from its own tree and its bundle carries neither project's notice. Bodies are byte-identical to upstream (upstream sha256: tabler.min.css dcf84d7b4319c29ab33450bfe2a7bbf607458d994ef71023f7509e912cafdbd5, tabler-themes.min.css 7f863d1f6918e6d9d9f0e8a540c0d45efa567f88caa711a31d2d2253837a544f, tabler.min.js 2a3b9ecae44d821b21ba4521da33fca1bdc692454745536418c4e078e8ba6abf).
-- Note: Tabler's paid add-ons (Illustrations, Emails, Avatars) are a Personal License that forbids open-source redistribution — nothing from them may enter this repository. The license text here is from the repository's @tabler/core@1.7.1 tag; the npm package ships no LICENSE file.
+- Source: https://registry.npmjs.org/@tabler/core/-/core-1.8.1.tgz (dist/css/tabler.min.css, dist/css/tabler-themes.min.css, dist/js/tabler.min.js)
+- File: `internal/web/static/tabler.min.js` (sha256 `3f7b2787a52a7da9d0a68eb932e0783b7147ff600abd0422a434b44f6b3cce31`)
+- File: `internal/web/static/tabler.min.css` (sha256 `8de7f7c3845f0b53e7ade1b4db79b1c4cb18cbdcdde55cf844d49d45f2697a30`)
+- File: `internal/web/static/tabler-themes.min.css` (sha256 `0b8d79cefc9b3ac5e2de513552a2673c23896a5d96bfd9880251690149b3ab8d`)
+- Modified: All three have their trailing sourceMappingURL comment stripped, since the .map files are not vendored. tabler.min.js also gets a hand-restored banner, after Tabler's own, for the Bootstrap and Popper code it bundles: Tabler 1.5+ builds Bootstrap from its own tree and its bundle carries neither project's notice. Bodies are byte-identical to upstream (upstream sha256: tabler.min.css 0234dbdc09581f1f2622ea770eee04dce4afdb3cf2ea228429081998e1cb9aee, tabler-themes.min.css 2a6c24a0855b5ca301393c0654c721527ca07dcaea6e197830c0b83e7c391c21, tabler.min.js 8fd15a187ffa605a700bb9549725f5de4411ab0c5b6500c48526a2ad7bc10cb6).
+- Note: Tabler's paid add-ons (Illustrations, Emails, Avatars) are a Personal License that forbids open-source redistribution — nothing from them may enter this repository. The license text here is from the repository's @tabler/core@1.8.1 tag; the npm package ships no LICENSE file.
 
 ```
 The MIT License (MIT)
@@ -1277,7 +1277,7 @@ THE SOFTWARE.
 ### Bootstrap 5.3.8 — MIT
 
 - Homepage: <https://getbootstrap.com>
-- Source: bundled inside @tabler/core@1.7.1 dist/js/tabler.min.js (its components report VERSION 5.3.8)
+- Source: bundled inside @tabler/core@1.8.1 dist/js/tabler.min.js (its components report VERSION 5.3.8)
 - Note: Not vendored directly: Tabler's bundle embeds Bootstrap's JavaScript. It ships to every user, so it is attributed here and in the banner restored at the top of tabler.min.js.
 
 ```
@@ -1307,7 +1307,7 @@ THE SOFTWARE.
 ### Popper 2.11.8 — MIT
 
 - Homepage: <https://popper.js.org>
-- Source: bundled inside @tabler/core@1.7.1 dist/js/tabler.min.js (@tabler/core depends on @popperjs/core ^2.11.8, the last 2.x release); license text from the @popperjs/core@2.11.8 npm package
+- Source: bundled inside @tabler/core@1.8.1 dist/js/tabler.min.js (@tabler/core depends on @popperjs/core ^2.11.8, the last 2.x release); license text from the @popperjs/core@2.11.8 npm package
 - Note: Not vendored directly: Bootstrap's dropdowns and tooltips position with Popper, which Tabler's bundle embeds. It ships to every user, so it is attributed here and in the banner restored at the top of tabler.min.js.
 
 ```
@@ -1400,6 +1400,8 @@ Redistributed in compiled form. Their notices are reproduced here.
 - **filippo.io/edwards25519** v1.2.0 — BSD-3-Clause  
   Copyright (c) 2009 The Go Authors. All rights reserved.  
   copyright notice, this list of conditions and the following disclaimer
+- **github.com/OwlShack/meshcore-go** v1.11.0 — MIT  
+  Copyright (c) 2026 OwlShack
 - **github.com/alexedwards/scs/pgxstore** v0.0.0-20261119174900-ed2e92329119 — MIT  
   Copyright (c) 2016 Alex Edwards
 - **github.com/alexedwards/scs/v2** v2.9.0 — MIT  
@@ -1458,8 +1460,6 @@ Redistributed in compiled form. Their notices are reproduced here.
   Copyright (c) 2013-2021 Jack Christensen
 - **github.com/jackc/puddle/v2** v2.2.4 — MIT  
   Copyright (c) 2018 Jack Christensen
-- **github.com/meshcore-go/meshcore-go** v1.6.0 — MIT  
-  Copyright (c) 2026 meshcore-go
 - **github.com/mfridman/interpolate** v0.2.0 — MIT  
   Copyright (c) 2014-2017 Buildkite Pty Ltd  
   Copyright (c) 2023 Michael Fridman

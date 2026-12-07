@@ -6,7 +6,7 @@ import (
 	"sync"
 	"testing"
 
-	meshcore "github.com/meshcore-go/meshcore-go"
+	meshcore "github.com/OwlShack/meshcore-go"
 
 	"github.com/MeshTender/MeshTender/internal/mqtttest"
 	"github.com/MeshTender/MeshTender/internal/relay"
@@ -61,7 +61,7 @@ func TestConsoleFloodsInTheChosenRegion(t *testing.T) {
 	}
 	readUntil(t, ws, "ready")
 	login := rec.firstLogin(t)
-	if login.RouteType() != meshcore.RouteTypeTransportFlood || !meshcore.NewRegionFromHashtag("wny").MatchesPacket(login) {
+	if login.RouteType() != meshcore.RouteTypeTransportFlood || !meshcore.NewRegion("wny").MatchesPacket(login) {
 		t.Fatalf("login route %d, want a transport flood scoped to #wny", login.RouteType())
 	}
 }

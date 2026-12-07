@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/OwlShack/meshcore-go/hardware"
 	"github.com/coder/websocket"
-	"github.com/meshcore-go/meshcore-go/hardware"
 
 	"github.com/MeshTender/MeshTender/internal/wsbridge"
 )

@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/OwlShack/meshcore-go/hardware"
 	"github.com/coder/websocket"
-	"github.com/meshcore-go/meshcore-go/hardware"
 )
 
 // TestFeedReassemblesAcrossChunkBoundaries verifies that inbound KISS frames
