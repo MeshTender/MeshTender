@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 
 	"github.com/MeshTender/MeshTender/internal/store"
@@ -39,18 +37,18 @@ func TestE2EWizardManageAccessPage(t *testing.T) {
 
 	addedURL := srv.appURL + "/repeaters/" + rep.PublicID + "/added"
 	var hasSwitch bool
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open the wizard's last step",
 			chromedp.Navigate(addedURL),
-			chromedp.WaitVisible(`[data-testid="manage-access"]`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="manage-access"]`))),
 		step("open the organization's access page",
-			chromedp.Click(`[data-testid="manage-access"]`, chromedp.ByQuery),
+			chromedp.Click(chromedp.CSS(`[data-testid="manage-access"]`)),
 			// htmx loads the org-limits fragment: the Shared switch + command grid.
-			chromedp.WaitVisible(`[data-testid="org-access-form"] [data-check-scope]`, chromedp.ByQuery),
-			chromedp.Evaluate(`!!document.querySelector('[data-testid="org-access-form"] input[name=include]')`, &hasSwitch)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="org-access-form"] [data-check-scope]`)),
+			evalInto(`!!document.querySelector('[data-testid="org-access-form"] input[name=include]')`, &hasSwitch)),
 	); err != nil {
 		t.Fatalf("browser run against %s: %v", addedURL, err)
 	}

@@ -5,7 +5,6 @@ package e2e
 import (
 	"testing"
 
-	"github.com/chromedp/cdproto/runtime"
 	"github.com/chromedp/chromedp"
 )
 
@@ -32,24 +31,22 @@ func TestE2EPageIsStillOnceLoaded(t *testing.T) {
 	defer cancel()
 	// Where the page is scrolled to now, and over the next ten frames.
 	var scrolls []float64
-	if err := chromedp.Run(bctx,
+	if err := chromedp.Do(bctx,
 		setSessionCookie(cookie),
 		step("open the old activity link",
 			chromedp.Navigate(srv.appURL+"/orgs/"+org.Slug+"/activity"),
-			chromedp.WaitVisible(`[data-testid="checkins-activity"]`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="checkins-activity"]`))),
 		step("watch the scroll position",
-			chromedp.Evaluate(`new Promise(function (resolve) {
+			evalInto(`new Promise(function (resolve) {
 				var ys = [];
 				(function frame() {
 					ys.push(window.scrollY);
 					if (ys.length < 10) requestAnimationFrame(frame); else resolve(ys);
 				})();
-			})`, &scrolls, func(p *runtime.EvaluateParams) *runtime.EvaluateParams {
-				return p.WithAwaitPromise(true)
-			})),
+			})`, &scrolls, chromedp.EvalAwaitPromise)),
 		step("click Settings",
-			chromedp.Click(`[data-testid="org-tab-settings"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="org-settings-nav"]`, chromedp.ByQuery)),
+			chromedp.Click(chromedp.CSS(`[data-testid="org-tab-settings"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="org-settings-nav"]`))),
 	); err != nil {
 		t.Fatal(err)
 	}

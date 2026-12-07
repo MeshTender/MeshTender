@@ -17,12 +17,12 @@ import (
 // step it was. Needs no browser — the actions are plain functions.
 func TestStepNamesAHang(t *testing.T) {
 	t.Parallel()
-	hang := chromedp.ActionFunc(func(ctx context.Context) error {
+	hang := chromedp.Func(func(ctx context.Context, _ *chromedp.Target) error {
 		<-ctx.Done()
 		return ctx.Err()
 	})
 	start := time.Now()
-	err := stepWithin("wait for the broker card", 50*time.Millisecond, hang).Do(t.Context())
+	_, err := stepWithin("wait for the broker card", 50*time.Millisecond, hang)(t.Context(), nil)
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("err = %v, want a deadline", err)
 	}
@@ -39,18 +39,18 @@ func TestStepNamesAHang(t *testing.T) {
 func TestStepRunsItsActionsInOrder(t *testing.T) {
 	t.Parallel()
 	var ran []string
-	act := func(name string, err error) chromedp.Action {
-		return chromedp.ActionFunc(func(context.Context) error {
+	act := func(name string, err error) action {
+		return chromedp.Func(func(context.Context, *chromedp.Target) error {
 			ran = append(ran, name)
 			return err
 		})
 	}
-	if err := step("ok", act("a", nil), act("b", nil)).Do(t.Context()); err != nil || strings.Join(ran, ",") != "a,b" {
+	if _, err := step("ok", act("a", nil), act("b", nil))(t.Context(), nil); err != nil || strings.Join(ran, ",") != "a,b" {
 		t.Fatalf("ran %v, err %v", ran, err)
 	}
 	ran = nil
 	boom := errors.New("boom")
-	err := step("click save", act("a", boom), act("b", nil)).Do(t.Context())
+	_, err := step("click save", act("a", boom), act("b", nil))(t.Context(), nil)
 	if !errors.Is(err, boom) || !strings.Contains(err.Error(), `"click save"`) || strings.Join(ran, ",") != "a" {
 		t.Fatalf("ran %v, err %v", ran, err)
 	}

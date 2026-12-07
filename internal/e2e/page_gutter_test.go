@@ -52,17 +52,17 @@ func TestE2ENoLeftGutterWhenScrollbarAppears(t *testing.T) {
 
 	var scrollbar, navLeft int
 	var htmlMargin string
-	if err := chromedp.Run(bctx,
+	if err := chromedp.Do(bctx,
 		// Above the 992px breakpoint the Tabler rule applies; below it, it doesn't.
 		chromedp.EmulateViewport(1280, 700),
 		setSessionCookie(cookie),
 		step("open the org's repeaters",
 			chromedp.Navigate(srv.appURL+"/orgs/"+org.Slug+"/repeaters"),
-			chromedp.WaitVisible(`#rep-list`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`#rep-list`))),
 		step("measure the page's left edge",
-			chromedp.Evaluate(`window.innerWidth - document.documentElement.clientWidth`, &scrollbar),
-			chromedp.Evaluate(`getComputedStyle(document.documentElement).marginLeft`, &htmlMargin),
-			chromedp.Evaluate(`Math.round(document.querySelector('header.navbar').getBoundingClientRect().left)`, &navLeft)),
+			evalInto(`window.innerWidth - document.documentElement.clientWidth`, &scrollbar),
+			evalInto(`getComputedStyle(document.documentElement).marginLeft`, &htmlMargin),
+			evalInto(`Math.round(document.querySelector('header.navbar').getBoundingClientRect().left)`, &navLeft)),
 	); err != nil {
 		t.Fatalf("browser run: %v", err)
 	}

@@ -7,8 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/chromedp/cdproto/network"
-	"github.com/chromedp/cdproto/runtime"
 	"github.com/chromedp/chromedp"
 
 	"github.com/MeshTender/MeshTender/internal/store"
@@ -92,16 +90,14 @@ func TestCSPViolationIsReportedByARealBrowser(t *testing.T) {
 	})`
 
 	var ok bool
-	err := chromedp.Run(bctx,
-		network.Enable(),
+	err := chromedp.Do(bctx,
+		networkEnable(),
 		setSessionCookie(cookie),
 		step("open your nodes",
 			chromedp.Navigate(srv.appURL+"/nodes"),
-			chromedp.WaitVisible(`body`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`body`))),
 		step("violate the CSP",
-			chromedp.Evaluate(violate, &ok, func(p *runtime.EvaluateParams) *runtime.EvaluateParams {
-				return p.WithAwaitPromise(true)
-			})),
+			evalInto(violate, &ok, chromedp.EvalAwaitPromise)),
 	)
 	if err != nil {
 		t.Fatalf("drive browser: %v", err)

@@ -5,8 +5,6 @@ package e2e
 import (
 	"testing"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 )
 
@@ -69,15 +67,15 @@ func TestE2EConsoleSidebarOrgAdmin(t *testing.T) {
 
 	var chips int
 	var empty bool
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open the console's command list",
 			chromedp.Navigate(url),
-			chromedp.WaitVisible(`[data-testid="allowed-commands"]`, chromedp.ByQuery),
-			chromedp.Evaluate(countChips, &chips),
-			chromedp.Evaluate(emptyShown, &empty)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="allowed-commands"]`)),
+			evalInto(countChips, &chips),
+			evalInto(emptyShown, &empty)),
 	); err != nil {
 		t.Fatalf("browser run against %s: %v", url, err)
 	}

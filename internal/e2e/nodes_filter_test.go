@@ -3,12 +3,9 @@
 package e2e
 
 import (
-	"context"
 	"strings"
 	"testing"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 )
 
@@ -48,31 +45,26 @@ func TestE2ENodesFilter(t *testing.T) {
 	}
 	type result struct{ rows, controls int }
 	var all, searched, companions, repeaters, observers, shared, back, linked result
-	read := func(r *result) chromedp.Action {
-		return chromedp.ActionFunc(func(ctx context.Context) error {
-			if err := chromedp.Evaluate(visible, &r.rows).Do(ctx); err != nil {
-				return err
-			}
-			return chromedp.Evaluate(controls, &r.controls).Do(ctx)
-		})
+	read := func(r *result) action {
+		return chromedp.Steps(evalInto(visible, &r.rows), evalInto(controls, &r.controls))
 	}
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open your nodes",
 			chromedp.Navigate(srv.appURL+"/nodes"),
-			chromedp.WaitVisible(`#node-show`, chromedp.ByID),
+			chromedp.WaitVisible(chromedp.ID(`#node-show`)),
 			read(&all)),
-		step("search", chromedp.Evaluate(`(function(){var s=document.getElementById('node-search');s.value='alpha';s.dispatchEvent(new Event('input'));})()`, nil), read(&searched)),
-		step("show companions", chromedp.Evaluate(show("companion"), nil), read(&companions)),
-		step("show repeaters", chromedp.Evaluate(show("repeater"), nil), read(&repeaters)),
-		step("show observers", chromedp.Evaluate(show("observer"), nil), read(&observers)),
-		step("show shared with me", chromedp.Evaluate(show("shared"), nil), read(&shared)),
-		step("show all", chromedp.Evaluate(show(""), nil), read(&back)),
+		step("search", chromedp.Evaluate[chromedp.Void](`(function(){var s=document.getElementById('node-search');s.value='alpha';s.dispatchEvent(new Event('input'));})()`), read(&searched)),
+		step("show companions", chromedp.Evaluate[chromedp.Void](show("companion")), read(&companions)),
+		step("show repeaters", chromedp.Evaluate[chromedp.Void](show("repeater")), read(&repeaters)),
+		step("show observers", chromedp.Evaluate[chromedp.Void](show("observer")), read(&observers)),
+		step("show shared with me", chromedp.Evaluate[chromedp.Void](show("shared")), read(&shared)),
+		step("show all", chromedp.Evaluate[chromedp.Void](show("")), read(&back)),
 		step("open a link to shared with me",
 			chromedp.Navigate(srv.appURL+"/nodes?show=shared"),
-			chromedp.WaitVisible(`#node-show`, chromedp.ByID),
+			chromedp.WaitVisible(chromedp.ID(`#node-show`)),
 			read(&linked)),
 	); err != nil {
 		t.Fatalf("browser run: %v", err)

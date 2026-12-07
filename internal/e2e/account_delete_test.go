@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 
 	"github.com/MeshTender/MeshTender/internal/store"
@@ -49,11 +48,11 @@ func TestE2EDeleteAccountWithPasskey(t *testing.T) {
 	if err := virtualAuthenticator(ctx); err != nil {
 		t.Fatalf("set up virtual authenticator: %v", err)
 	}
-	acceptDialogs(ctx)
+	acceptDialogs(t, ctx)
 
 	// Register a passkey on the account page, so the account has a passkey and no
 	// password — the state that forces the re-auth ceremony.
-	if err := chromedp.Run(ctx, setSessionCookie(cookie), step("add a passkey", addPasskeyOnAccountPage(e.authURL))); err != nil {
+	if err := chromedp.Do(ctx, setSessionCookie(cookie), step("add a passkey", addPasskeyOnAccountPage(e.authURL))); err != nil {
 		t.Fatalf("add a passkey: %v", err)
 	}
 	if creds, err := e.store.GetCredentials(e.ctx, victim.ID); err != nil || len(creds) != 1 {
@@ -61,16 +60,16 @@ func TestE2EDeleteAccountWithPasskey(t *testing.T) {
 	}
 
 	// Now delete the account: verify with the passkey, which submits the form.
-	if err := chromedp.Run(ctx,
+	if err := chromedp.Do(ctx,
 		step("open the delete page",
 			chromedp.Navigate(e.authURL+"/account/delete"),
-			chromedp.WaitVisible(`[data-testid="verify-passkey"]`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="verify-passkey"]`))),
 		step("verify with the passkey, which deletes the account",
-			chromedp.Click(`[data-testid="verify-passkey"]`, chromedp.ByQuery),
+			chromedp.Click(chromedp.CSS(`[data-testid="verify-passkey"]`)),
 			waitForLocation(e.authURL+"/login")),
 	); err != nil {
 		var status string
-		_ = chromedp.Run(ctx, chromedp.Text("#passkey-status", &status, chromedp.ByID, chromedp.AtLeast(0)))
+		_ = chromedp.Do(ctx, into(chromedp.Text(chromedp.ID("#passkey-status"), chromedp.AtLeast(0)), &status))
 		t.Fatalf("drive the delete page: %v (page status = %q)", err, status)
 	}
 
@@ -94,21 +93,21 @@ func TestE2EReauthPasskeyAfterSessionExpires(t *testing.T) {
 	if err := virtualAuthenticator(ctx); err != nil {
 		t.Fatalf("set up virtual authenticator: %v", err)
 	}
-	acceptDialogs(ctx)
+	acceptDialogs(t, ctx)
 
 	var status string
-	if err := chromedp.Run(ctx,
+	if err := chromedp.Do(ctx,
 		setSessionCookie(cookie),
 		step("add a passkey", addPasskeyOnAccountPage(e.authURL)),
 		step("open the delete page",
 			chromedp.Navigate(e.authURL+"/account/delete"),
-			chromedp.WaitVisible(`[data-testid="verify-passkey"]`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="verify-passkey"]`))),
 		// The session goes away while the page is open.
-		network.ClearBrowserCookies(),
+		clearBrowserCookies(),
 		step("verify with the passkey and be told the session expired",
-			chromedp.Click(`[data-testid="verify-passkey"]`, chromedp.ByQuery),
-			chromedp.Poll(`document.getElementById("passkey-status").textContent.startsWith("Error:")`, nil),
-			chromedp.Text("#passkey-status", &status, chromedp.ByID)),
+			chromedp.Click(chromedp.CSS(`[data-testid="verify-passkey"]`)),
+			chromedp.Poll[chromedp.Void](`document.getElementById("passkey-status").textContent.startsWith("Error:")`),
+			into(chromedp.Text(chromedp.ID("#passkey-status")), &status)),
 	); err != nil {
 		t.Fatalf("drive the delete page: %v (page status = %q)", err, status)
 	}
@@ -129,18 +128,18 @@ func TestE2EDeleteAccountWithoutVerifying(t *testing.T) {
 
 	ctx, cancel, watch := startBrowser(t)
 	defer cancel()
-	acceptDialogs(ctx)
+	acceptDialogs(t, ctx)
 
 	var errText string
-	if err := chromedp.Run(ctx,
+	if err := chromedp.Do(ctx,
 		setSessionCookie(cookie),
 		step("open the delete page",
 			chromedp.Navigate(e.authURL+"/account/delete")),
 		// Submit with the password field left empty.
 		step("delete without verifying and be refused",
-			chromedp.Click(`[data-testid="confirm-delete"]`, chromedp.ByQuery),
+			chromedp.Click(chromedp.CSS(`[data-testid="confirm-delete"]`)),
 			waitForLocation(e.authURL+"/account/delete?error="),
-			chromedp.Text(".alert-danger", &errText, chromedp.ByQuery)),
+			into(chromedp.Text(chromedp.CSS(".alert-danger")), &errText)),
 	); err != nil {
 		t.Fatalf("drive the delete page: %v", err)
 	}

@@ -7,8 +7,6 @@ import (
 	"testing"
 	"time"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 
 	"github.com/MeshTender/MeshTender/internal/config"
@@ -49,21 +47,21 @@ func TestE2EGuide(t *testing.T) {
 	})()`
 	var radioText, checkin, section string
 	var guideInCard, setupInCard bool
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		step("open the Guide from the public page",
 			chromedp.Navigate(srv.rootURL+"/orgs/"+org.Slug),
-			chromedp.Click(`[data-testid="org-tab-guide"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="guide-radio"]`, chromedp.ByQuery),
-			chromedp.Text(`[data-testid="guide-radio"]`, &radioText, chromedp.ByQuery),
-			chromedp.Text(`[data-testid="guide-checkin"]`, &checkin, chromedp.ByQuery),
-			chromedp.Evaluate(inCard, &guideInCard)),
+			chromedp.Click(chromedp.CSS(`[data-testid="org-tab-guide"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="guide-radio"]`)),
+			into(chromedp.Text(chromedp.CSS(`[data-testid="guide-radio"]`)), &radioText),
+			into(chromedp.Text(chromedp.CSS(`[data-testid="guide-checkin"]`)), &checkin),
+			evalInto(inCard, &guideInCard)),
 		step("move to Repeater setup",
-			chromedp.Click(`[data-testid="org-guide-repeaters"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="org-guide-repeaters"][aria-current="page"]`, chromedp.ByQuery),
-			chromedp.Text(`[data-testid="guide-section-title"]`, &section, chromedp.ByQuery),
-			chromedp.Evaluate(inCard, &setupInCard)),
+			chromedp.Click(chromedp.CSS(`[data-testid="org-guide-repeaters"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="org-guide-repeaters"][aria-current="page"]`)),
+			into(chromedp.Text(chromedp.CSS(`[data-testid="guide-section-title"]`)), &section),
+			evalInto(inCard, &setupInCard)),
 	); err != nil {
 		t.Fatalf("browser run: %v", err)
 	}

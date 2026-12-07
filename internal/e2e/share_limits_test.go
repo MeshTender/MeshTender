@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 
 	"github.com/MeshTender/MeshTender/internal/store"
@@ -59,24 +57,24 @@ func TestE2EShareOrgLimitsPage(t *testing.T) {
 
 	var orgLink string
 	var initial, afterNone [][]int
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open the repeater's Organizations settings",
 			chromedp.Navigate(shareURL),
-			chromedp.WaitVisible(`[data-testid="manage-access"]`, chromedp.ByQuery),
-			chromedp.Evaluate(orgNameLink, &orgLink)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="manage-access"]`)),
+			evalInto(orgNameLink, &orgLink)),
 		step("open the organization's access page",
-			chromedp.Click(`[data-testid="manage-access"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="org-access-form"] [data-check-scope]`, chromedp.ByQuery),
-			chromedp.Evaluate(countChecked, &initial)),
+			chromedp.Click(chromedp.CSS(`[data-testid="manage-access"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="org-access-form"] [data-check-scope]`)),
+			evalInto(countChecked, &initial)),
 		// Default is permissive: everything checked. Uncheck only the first section.
-		// ByQuery = querySelector, so this is the first scope's Select-none button
+		// CSS = querySelector, so this is the first scope's Select-none button
 		// (document order), regardless of sibling element types before the cards.
 		step("select none in the first section",
-			chromedp.Click(`[data-testid="org-access-form"] [data-check-scope] [data-check-none]`, chromedp.ByQuery),
-			chromedp.Evaluate(countChecked, &afterNone)),
+			chromedp.Click(chromedp.CSS(`[data-testid="org-access-form"] [data-check-scope] [data-check-none]`)),
+			evalInto(countChecked, &afterNone)),
 	); err != nil {
 		t.Fatalf("browser run against %s: %v", shareURL, err)
 	}

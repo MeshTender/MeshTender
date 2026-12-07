@@ -6,9 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
-	"github.com/chromedp/cdproto/runtime"
 	"github.com/chromedp/chromedp"
 )
 
@@ -28,31 +25,29 @@ func TestE2EObserverInstallPage(t *testing.T) {
 	var manifest, repeaterManifest, version string
 	var repeaterBoardsVisible bool
 	var themed []string
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open the install page",
 			chromedp.Navigate(srv.appURL+"/observers/new"),
-			chromedp.WaitVisible(`[data-testid="firmware-install-button"]`, chromedp.ByQuery),
-			chromedp.Poll(`customElements.get("esp-web-install-button") !== undefined`, &defined),
-			chromedp.AttributeValue(`[data-testid="firmware-install-button"]`, "manifest", &manifest, nil, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="firmware-install-button"] button[slot="activate"]`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="firmware-install-button"]`)),
+			pollInto(`customElements.get("esp-web-install-button") !== undefined`, &defined),
+			attributeInto(chromedp.CSS(`[data-testid="firmware-install-button"]`), "manifest", &manifest),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="firmware-install-button"] button[slot="activate"]`))),
 		step("choose the repeater role",
-			chromedp.SetValue(`#fw-role`, "repeater", chromedp.ByQuery),
-			chromedp.Evaluate(`document.querySelector("#fw-role").dispatchEvent(new Event("change"))`, nil),
-			chromedp.AttributeValue(`[data-testid="firmware-install-button"]`, "manifest", &repeaterManifest, nil, chromedp.ByQuery),
-			chromedp.Evaluate(`!document.querySelector('[data-fw-role="repeater"]').hidden && document.querySelector('[data-fw-role="room_server"]').hidden`, &repeaterBoardsVisible),
-			chromedp.Text(`[data-fw-version]`, &version, chromedp.ByQuery)),
+			chromedp.SetValue(chromedp.CSS(`#fw-role`), "repeater"),
+			chromedp.Evaluate[chromedp.Void](`document.querySelector("#fw-role").dispatchEvent(new Event("change"))`),
+			attributeInto(chromedp.CSS(`[data-testid="firmware-install-button"]`), "manifest", &repeaterManifest),
+			evalInto(`!document.querySelector('[data-fw-role="repeater"]').hidden && document.querySelector('[data-fw-role="room_server"]').hidden`, &repeaterBoardsVisible),
+			into(chromedp.Text(chromedp.CSS(`[data-fw-version]`)), &version)),
 		// The install dialog needs a serial port, which headless Chrome can't
 		// pick; the no-port dialog is the same Material components and needs
 		// none. Its color tokens must come from the page's theme, not the
 		// light theme esp-web-tools fixes on its :host.
 		step("open esp-web-tools' no-port dialog",
-			chromedp.Evaluate(noPortDialogTheme, &themed, func(p *runtime.EvaluateParams) *runtime.EvaluateParams {
-				return p.WithAwaitPromise(true)
-			}),
-			chromedp.WaitVisible(`ewt-no-port-picked-dialog`, chromedp.ByQuery)),
+			evalInto(noPortDialogTheme, &themed, chromedp.EvalAwaitPromise),
+			chromedp.WaitVisible(chromedp.CSS(`ewt-no-port-picked-dialog`))),
 	); err != nil {
 		t.Fatalf("install page: %v", err)
 	}
@@ -100,26 +95,26 @@ func TestE2EAddObserverByKey(t *testing.T) {
 
 	bctx, cancel, watch := startBrowser(t)
 	defer cancel()
-	acceptDialogs(bctx)
+	acceptDialogs(t, bctx)
 
 	var heading, notHeard string
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open Add an observer",
 			chromedp.Navigate(srv.appURL+"/observers/new"),
-			chromedp.WaitVisible(`#observer-key`, chromedp.ByID)),
+			chromedp.WaitVisible(chromedp.ID(`#observer-key`))),
 		step("add it by key",
-			chromedp.SendKeys(`#observer-key`, key, chromedp.ByID),
-			chromedp.Submit(`#observer-key`, chromedp.ByID),
-			chromedp.WaitVisible(`[data-testid="observer-status"]`, chromedp.ByQuery),
-			chromedp.Text(`h1`, &heading, chromedp.ByQuery),
-			chromedp.Text(`[data-testid="observer-not-heard"]`, &notHeard, chromedp.ByQuery)),
+			chromedp.SendKeys(chromedp.ID(`#observer-key`), key),
+			chromedp.Submit(chromedp.ID(`#observer-key`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="observer-status"]`)),
+			into(chromedp.Text(chromedp.CSS(`h1`)), &heading),
+			into(chromedp.Text(chromedp.CSS(`[data-testid="observer-not-heard"]`)), &notHeard)),
 		step("remove it",
-			chromedp.Click(`[data-testid="observer-remove"]`, chromedp.ByQuery),
+			chromedp.Click(chromedp.CSS(`[data-testid="observer-remove"]`)),
 			waitForLocation(srv.appURL+"/nodes"),
-			chromedp.WaitVisible(`body`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`body`))),
 	); err != nil {
 		t.Fatalf("add observer: %v", err)
 	}

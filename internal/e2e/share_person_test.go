@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 
 	"github.com/MeshTender/MeshTender/internal/store"
@@ -39,17 +37,17 @@ func TestE2EPersonAccessPage(t *testing.T) {
 
 	shareURL := srv.appURL + "/repeaters/" + rep.PublicID + "/settings/people"
 	var hasSteward bool
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open the shared repeater's people",
 			chromedp.Navigate(shareURL),
-			chromedp.WaitVisible(`[data-testid="manage-person"]`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="manage-person"]`))),
 		step("open a person's access",
-			chromedp.Click(`[data-testid="manage-person"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="person-access-form"] [data-check-scope]`, chromedp.ByQuery),
-			chromedp.Evaluate(`!!document.querySelector('[data-testid="person-access-form"] input[name=steward]')`, &hasSteward)),
+			chromedp.Click(chromedp.CSS(`[data-testid="manage-person"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="person-access-form"] [data-check-scope]`)),
+			evalInto(`!!document.querySelector('[data-testid="person-access-form"] input[name=steward]')`, &hasSteward)),
 	); err != nil {
 		t.Fatalf("browser run against %s: %v", shareURL, err)
 	}
@@ -97,24 +95,24 @@ func TestE2EStewardSwitchCollapsesCommands(t *testing.T) {
 
 	shareURL := srv.appURL + "/repeaters/" + rep.PublicID + "/settings/people"
 	var shownAsSteward, shownAfterOff, shownAfterOn bool
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open the shared repeater's people",
 			chromedp.Navigate(shareURL),
-			chromedp.WaitVisible(`[data-testid="manage-person"]`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="manage-person"]`))),
 		step("open the steward's access",
-			chromedp.Click(`[data-testid="manage-person"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="person-access-form"] input[name=steward]`, chromedp.ByQuery),
-			chromedp.Evaluate(visible, &shownAsSteward)),
+			chromedp.Click(chromedp.CSS(`[data-testid="manage-person"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="person-access-form"] input[name=steward]`)),
+			evalInto(visible, &shownAsSteward)),
 		// Turning steward off reveals the grants that apply instead.
 		step("turn steward off",
-			chromedp.Click(`[data-testid="person-access-form"] input[name=steward]`, chromedp.ByQuery),
-			chromedp.Evaluate(visible, &shownAfterOff)),
+			chromedp.Click(chromedp.CSS(`[data-testid="person-access-form"] input[name=steward]`)),
+			evalInto(visible, &shownAfterOff)),
 		step("turn steward back on",
-			chromedp.Click(`[data-testid="person-access-form"] input[name=steward]`, chromedp.ByQuery),
-			chromedp.Evaluate(visible, &shownAfterOn)),
+			chromedp.Click(chromedp.CSS(`[data-testid="person-access-form"] input[name=steward]`)),
+			evalInto(visible, &shownAfterOn)),
 	); err != nil {
 		t.Fatalf("browser run against %s: %v", shareURL, err)
 	}

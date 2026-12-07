@@ -22,18 +22,18 @@ func TestAdminUsersActionsModal(t *testing.T) {
 	ctx, cancel, watch := startBrowser(t)
 	defer cancel()
 
-	if err := chromedp.Run(ctx,
+	if err := chromedp.Do(ctx,
 		setSessionCookie(cookie),
 		step("open the user list",
 			chromedp.Navigate(srv.appURL+"/admin/users"),
-			chromedp.WaitVisible(`[data-testid="user-row"]`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="user-row"]`))),
 		step("open a user's actions",
-			chromedp.Click(`[data-testid="user-actions"]`, chromedp.ByQuery), // open the dropdown
-			chromedp.WaitVisible(`[data-testid="user-permissions"]`, chromedp.ByQuery)),
+			chromedp.Click(chromedp.CSS(`[data-testid="user-actions"]`)), // open the dropdown
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="user-permissions"]`))),
 		step("open their permissions",
-			chromedp.Click(`[data-testid="user-permissions"]`, chromedp.ByQuery), // open the modal + htmx load
+			chromedp.Click(chromedp.CSS(`[data-testid="user-permissions"]`)), // open the modal + htmx load
 			// The permissions form arrives in the modal via htmx.
-			chromedp.WaitVisible(`#user-modal-content input[name="manage_users"]`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`#user-modal-content input[name="manage_users"]`))),
 	); err != nil {
 		t.Fatalf("drive admin users modal: %v", err)
 	}

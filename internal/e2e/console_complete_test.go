@@ -36,52 +36,52 @@ func TestE2EConsoleTabCompletion(t *testing.T) {
 	var focusEmpty, focusEscaped, afterEscaped string
 	var sendDisabled bool
 	var allChips, filtered int
-	if err := chromedp.Run(bctx,
+	if err := chromedp.Do(bctx,
 		setSessionCookie(cookie),
 		step("open the console",
 			chromedp.Navigate(srv.appURL+"/repeaters/"+rep.PublicID+"/configure"),
-			chromedp.WaitVisible(in, chromedp.ByQuery),
-			chromedp.Evaluate(`document.querySelector("#cmdsend").disabled`, &sendDisabled)),
+			chromedp.WaitVisible(chromedp.CSS(in)),
+			evalInto(`document.querySelector("#cmdsend").disabled`, &sendDisabled)),
 
 		step("complete a command with Tab",
-			chromedp.SendKeys(in, "set rep", chromedp.ByQuery),
-			chromedp.SendKeys(in, kb.Tab, chromedp.ByQuery),
-			chromedp.Evaluate(value, &afterSet),
-			chromedp.SendKeys(in, kb.Tab, chromedp.ByQuery), // as far as "on" and "off" agree
-			chromedp.Evaluate(value, &afterShared),
-			chromedp.SendKeys(in, kb.Tab, chromedp.ByQuery), // then through the choices
-			chromedp.Evaluate(listed, &repeatChoices),
-			chromedp.Evaluate(value, &afterRepeat),
-			chromedp.SendKeys(in, kb.Escape, chromedp.ByQuery),
-			chromedp.Evaluate(`document.querySelector("#cmdinput").value = "set repeat o"`, nil),
-			chromedp.SendKeys(in, "f", chromedp.ByQuery),
-			chromedp.SendKeys(in, kb.Tab, chromedp.ByQuery),
-			chromedp.Evaluate(value, &afterOn)),
+			chromedp.SendKeys(chromedp.CSS(in), "set rep"),
+			chromedp.SendKeys(chromedp.CSS(in), kb.Tab),
+			evalInto(value, &afterSet),
+			chromedp.SendKeys(chromedp.CSS(in), kb.Tab), // as far as "on" and "off" agree
+			evalInto(value, &afterShared),
+			chromedp.SendKeys(chromedp.CSS(in), kb.Tab), // then through the choices
+			evalInto(listed, &repeatChoices),
+			evalInto(value, &afterRepeat),
+			chromedp.SendKeys(chromedp.CSS(in), kb.Escape),
+			chromedp.Evaluate[chromedp.Void](`document.querySelector("#cmdinput").value = "set repeat o"`),
+			chromedp.SendKeys(chromedp.CSS(in), "f"),
+			chromedp.SendKeys(chromedp.CSS(in), kb.Tab),
+			evalInto(value, &afterOn)),
 
 		step("insert a command from its chip",
-			chromedp.Evaluate(`document.querySelector("#cmdinput").value = ""`, nil),
-			chromedp.Click(`.chip[data-template="set tx <0-22>"]`, chromedp.ByQuery),
-			chromedp.Evaluate(value, &afterChip),
-			chromedp.Evaluate(listed, &chipArgs)),
+			chromedp.Evaluate[chromedp.Void](`document.querySelector("#cmdinput").value = ""`),
+			chromedp.Click(chromedp.CSS(`.chip[data-template="set tx <0-22>"]`)),
+			evalInto(value, &afterChip),
+			evalInto(listed, &chipArgs)),
 
 		// Tab never traps focus: on an empty input it moves on, and after Escape
 		// it moves on even with something left to complete.
 		step("Tab moves focus on",
-			chromedp.Evaluate(`document.querySelector("#cmdinput").value = ""`, nil),
-			chromedp.Focus(in, chromedp.ByQuery),
-			chromedp.SendKeys(in, kb.Tab, chromedp.ByQuery),
-			chromedp.Evaluate(focused, &focusEmpty),
-			chromedp.Focus(in, chromedp.ByQuery),
-			chromedp.SendKeys(in, "get fl", chromedp.ByQuery),
-			chromedp.SendKeys(in, kb.Escape, chromedp.ByQuery),
-			chromedp.SendKeys(in, kb.Tab, chromedp.ByQuery),
-			chromedp.Evaluate(focused, &focusEscaped),
-			chromedp.Evaluate(value, &afterEscaped)),
+			chromedp.Evaluate[chromedp.Void](`document.querySelector("#cmdinput").value = ""`),
+			chromedp.Focus(chromedp.CSS(in)),
+			chromedp.SendKeys(chromedp.CSS(in), kb.Tab),
+			evalInto(focused, &focusEmpty),
+			chromedp.Focus(chromedp.CSS(in)),
+			chromedp.SendKeys(chromedp.CSS(in), "get fl"),
+			chromedp.SendKeys(chromedp.CSS(in), kb.Escape),
+			chromedp.SendKeys(chromedp.CSS(in), kb.Tab),
+			evalInto(focused, &focusEscaped),
+			evalInto(value, &afterEscaped)),
 
 		step("filter the command chips",
-			chromedp.Evaluate(visible, &allChips),
-			chromedp.SendKeys(`[data-testid="command-filter"]`, "flood", chromedp.ByQuery),
-			chromedp.Evaluate(visible, &filtered)),
+			evalInto(visible, &allChips),
+			chromedp.SendKeys(chromedp.CSS(`[data-testid="command-filter"]`), "flood"),
+			evalInto(visible, &filtered)),
 	); err != nil {
 		t.Fatalf("browser run: %v", err)
 	}

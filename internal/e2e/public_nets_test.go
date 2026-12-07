@@ -7,8 +7,6 @@ import (
 	"testing"
 	"time"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 
 	"github.com/MeshTender/MeshTender/internal/store"
@@ -34,17 +32,17 @@ func TestE2EPublicNetSchedule(t *testing.T) {
 	defer cancel()
 
 	var publicNets, dirNet string
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		step("open the public org page",
 			chromedp.Navigate(srv.rootURL+"/orgs/"+org.Slug),
-			chromedp.WaitVisible(`[data-testid="public-next-net"]`, chromedp.ByQuery),
-			chromedp.Text(`[data-testid="public-next-net"]`, &publicNets, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="public-next-net"]`)),
+			into(chromedp.Text(chromedp.CSS(`[data-testid="public-next-net"]`)), &publicNets)),
 		step("open the directory",
 			chromedp.Navigate(srv.rootURL+"/orgs"),
-			chromedp.WaitVisible(`[data-testid="org-row-net"]`, chromedp.ByQuery),
-			chromedp.Text(`[data-testid="org-row-net"]`, &dirNet, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="org-row-net"]`)),
+			into(chromedp.Text(chromedp.CSS(`[data-testid="org-row-net"]`)), &dirNet)),
 	); err != nil {
 		t.Fatalf("browser run: %v", err)
 	}

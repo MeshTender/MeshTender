@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 )
 
@@ -26,14 +24,14 @@ func TestE2ESmokeMaintenancePage(t *testing.T) {
 
 	url := srv.appURL + "/repeaters/" + rep.PublicID + "/maintenance"
 	var formHTML string
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open the maintenance page",
 			chromedp.Navigate(url),
-			chromedp.WaitVisible(`form[action$="/maintenance"]`, chromedp.ByQuery),
-			chromedp.OuterHTML(`form[action$="/maintenance"]`, &formHTML, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`form[action$="/maintenance"]`)),
+			into(chromedp.OuterHTML(chromedp.CSS(`form[action$="/maintenance"]`)), &formHTML)),
 	); err != nil {
 		t.Fatalf("browser run against %s: %v", url, err)
 	}

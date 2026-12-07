@@ -6,9 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
-	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
 )
 
@@ -43,21 +40,21 @@ func TestE2EPasswordRecoveryRoundTrip(t *testing.T) {
 
 	// --- add an address, then confirm it from the emailed link ---------------
 	var confirmedState string
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
-		page.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
+		pageEnable(),
 		setSessionCookie(cookie),
 		step("open the email row on the account page",
 			chromedp.Navigate(srv.authURL+"/account"),
 			expandSection("manage-email", `#email`)),
 		step("save an address",
-			chromedp.SendKeys(`#email`, address, chromedp.ByQuery),
-			chromedp.Click(`[data-testid="email-save"]`, chromedp.ByQuery),
+			chromedp.SendKeys(chromedp.CSS(`#email`), address),
+			chromedp.Click(chromedp.CSS(`[data-testid="email-save"]`)),
 			// The saved-address row is the state we need, and unlike a flash alert it can't
 			// be left over from an earlier action. The save's flash reopens the row, so
 			// there's nothing to expand here.
-			chromedp.WaitVisible(`[data-testid="email-remove"]`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="email-remove"]`))),
 	); err != nil {
 		t.Fatalf("add address: %v", err)
 	}
@@ -67,7 +64,7 @@ func TestE2EPasswordRecoveryRoundTrip(t *testing.T) {
 	if !strings.HasPrefix(verifyPath, "/verify-email/") {
 		t.Fatalf("first message linked to %q, want a /verify-email/ link", verifyPath)
 	}
-	if err := chromedp.Run(bctx,
+	if err := chromedp.Do(bctx,
 		step("follow the confirmation link",
 			chromedp.Navigate(srv.authURL+verifyPath),
 			// The confirmation redirects to /account (this browser is signed in); wait for
@@ -79,7 +76,7 @@ func TestE2EPasswordRecoveryRoundTrip(t *testing.T) {
 			// A fresh load has no flash, so the email row is closed again.
 			expandSection("manage-email", `[data-testid="email-remove"]`),
 			// The confirmed/unconfirmed badge is on the row summary, not inside the panel.
-			chromedp.Text(`.badge`, &confirmedState, chromedp.ByQuery)),
+			into(chromedp.Text(chromedp.CSS(`.badge`)), &confirmedState)),
 	); err != nil {
 		t.Fatalf("confirm address: %v", err)
 	}
@@ -89,22 +86,22 @@ func TestE2EPasswordRecoveryRoundTrip(t *testing.T) {
 
 	// --- locked out: clear the session and reset from the sign-in page --------
 	var sentText, resetHeading, successText string
-	if err := chromedp.Run(bctx,
+	if err := chromedp.Do(bctx,
 		// A locked-out visitor has no session; anything else would skip /login entirely.
-		network.ClearBrowserCookies(),
+		clearBrowserCookies(),
 		step("open sign-in",
 			chromedp.Navigate(srv.authURL+"/login"),
-			chromedp.WaitVisible(`[data-testid="forgot-link"]`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="forgot-link"]`))),
 		step("open Forgot password",
-			chromedp.Click(`[data-testid="forgot-link"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`#identifier`, chromedp.ByQuery)),
+			chromedp.Click(chromedp.CSS(`[data-testid="forgot-link"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`#identifier`))),
 		step("ask for a reset link",
-			chromedp.SendKeys(`#identifier`, address, chromedp.ByQuery),
-			chromedp.Click(`[data-testid="forgot-submit"]`, chromedp.ByQuery),
+			chromedp.SendKeys(chromedp.CSS(`#identifier`), address),
+			chromedp.Click(chromedp.CSS(`[data-testid="forgot-submit"]`)),
 			// Wait on the URL, not on .card-title: the form page has a card title too, so a
 			// selector wait returns instantly and reads the pre-submit heading.
 			waitForLocation(srv.authURL+"/forgot?sent=1"),
-			chromedp.Text(`.card-title`, &sentText, chromedp.ByQuery)),
+			into(chromedp.Text(chromedp.CSS(`.card-title`)), &sentText)),
 	); err != nil {
 		t.Fatalf("request reset: %v", err)
 	}
@@ -117,20 +114,20 @@ func TestE2EPasswordRecoveryRoundTrip(t *testing.T) {
 		t.Fatalf("second message linked to %q, want a /reset/ link", resetPath)
 	}
 
-	if err := chromedp.Run(bctx,
+	if err := chromedp.Do(bctx,
 		step("follow the reset link",
 			chromedp.Navigate(srv.authURL+resetPath),
-			chromedp.WaitVisible(`#new_pw`, chromedp.ByQuery),
+			chromedp.WaitVisible(chromedp.CSS(`#new_pw`)),
 			// The form must name the account: one address can hold several, each with its
 			// own link in the same message.
-			chromedp.Text(`.card-body`, &resetHeading, chromedp.ByQuery)),
+			into(chromedp.Text(chromedp.CSS(`.card-body`)), &resetHeading)),
 		step("choose a new password",
-			chromedp.SendKeys(`#new_pw`, newPassword, chromedp.ByQuery),
-			chromedp.SendKeys(`#confirm_pw`, newPassword, chromedp.ByQuery),
-			chromedp.Click(`[data-testid="reset-submit"]`, chromedp.ByQuery),
+			chromedp.SendKeys(chromedp.CSS(`#new_pw`), newPassword),
+			chromedp.SendKeys(chromedp.CSS(`#confirm_pw`), newPassword),
+			chromedp.Click(chromedp.CSS(`[data-testid="reset-submit"]`)),
 			// Lands back on sign-in with the success flash.
-			chromedp.WaitVisible(`.alert-success`, chromedp.ByQuery),
-			chromedp.Text(`.alert-success`, &successText, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`.alert-success`)),
+			into(chromedp.Text(chromedp.CSS(`.alert-success`)), &successText)),
 	); err != nil {
 		t.Fatalf("complete reset: %v", err)
 	}
@@ -143,15 +140,15 @@ func TestE2EPasswordRecoveryRoundTrip(t *testing.T) {
 
 	// --- the new password actually signs in ----------------------------------
 	var dashURL string
-	if err := chromedp.Run(bctx,
+	if err := chromedp.Do(bctx,
 		step("sign in with the new password",
-			chromedp.WaitVisible(`#password`, chromedp.ByQuery),
-			chromedp.SendKeys(`#username`, username, chromedp.ByQuery),
-			chromedp.SendKeys(`#password`, newPassword, chromedp.ByQuery),
-			chromedp.Submit(`#password`, chromedp.ByQuery),
+			chromedp.WaitVisible(chromedp.CSS(`#password`)),
+			chromedp.SendKeys(chromedp.CSS(`#username`), username),
+			chromedp.SendKeys(chromedp.CSS(`#password`), newPassword),
+			chromedp.Submit(chromedp.CSS(`#password`)),
 			// Sign-in redirects auth host → handoff → app host.
 			waitForLocation(srv.appURL),
-			chromedp.Location(&dashURL)),
+			into(chromedp.Location(), &dashURL)),
 	); err != nil {
 		t.Fatalf("sign in with the new password: %v", err)
 	}
@@ -162,17 +159,17 @@ func TestE2EPasswordRecoveryRoundTrip(t *testing.T) {
 	// The old password must be dead. Checked through the real form rather than the
 	// store, since that's what an attacker holding it would use.
 	var loginError string
-	if err := chromedp.Run(bctx,
-		network.ClearBrowserCookies(),
+	if err := chromedp.Do(bctx,
+		clearBrowserCookies(),
 		step("open sign-in",
 			chromedp.Navigate(srv.authURL+"/login"),
-			chromedp.WaitVisible(`#password`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`#password`))),
 		step("be refused the old password",
-			chromedp.SendKeys(`#username`, username, chromedp.ByQuery),
-			chromedp.SendKeys(`#password`, oldPassword, chromedp.ByQuery),
-			chromedp.Submit(`#password`, chromedp.ByQuery),
-			chromedp.WaitVisible(`.alert-danger`, chromedp.ByQuery),
-			chromedp.Text(`.alert-danger`, &loginError, chromedp.ByQuery)),
+			chromedp.SendKeys(chromedp.CSS(`#username`), username),
+			chromedp.SendKeys(chromedp.CSS(`#password`), oldPassword),
+			chromedp.Submit(chromedp.CSS(`#password`)),
+			chromedp.WaitVisible(chromedp.CSS(`.alert-danger`)),
+			into(chromedp.Text(chromedp.CSS(`.alert-danger`)), &loginError)),
 	); err != nil {
 		t.Fatalf("old password check: %v", err)
 	}
@@ -192,21 +189,21 @@ func TestE2ERemoveEmailConfirmDialog(t *testing.T) {
 
 	bctx, cancel, watch := startBrowser(t)
 	defer cancel()
-	acceptDialogs(bctx)
+	acceptDialogs(t, bctx)
 
 	const address = "removeme@example.test"
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
-		page.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
+		pageEnable(),
 		setSessionCookie(cookie),
 		step("open the email row on the account page",
 			chromedp.Navigate(srv.authURL+"/account"),
 			expandSection("manage-email", `#email`)),
 		step("save an address",
-			chromedp.SendKeys(`#email`, address, chromedp.ByQuery),
-			chromedp.Click(`[data-testid="email-save"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="email-remove"]`, chromedp.ByQuery)),
+			chromedp.SendKeys(chromedp.CSS(`#email`), address),
+			chromedp.Click(chromedp.CSS(`[data-testid="email-save"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="email-remove"]`))),
 	); err != nil {
 		t.Fatalf("add address: %v", err)
 	}
@@ -220,14 +217,14 @@ func TestE2ERemoveEmailConfirmDialog(t *testing.T) {
 	}
 
 	// Click Remove and accept the confirm dialog.
-	if err := chromedp.Run(bctx,
+	if err := chromedp.Do(bctx,
 		step("remove the address and confirm",
-			chromedp.Click(`[data-testid="email-remove"]`, chromedp.ByQuery),
+			chromedp.Click(chromedp.CSS(`[data-testid="email-remove"]`)),
 			// The address row disappearing is the only unambiguous signal: a success flash
 			// from the save is still on the page, so waiting on one would pass even if the
 			// confirm dialog had blocked the click entirely — which is the exact failure
 			// this test exists to catch.
-			chromedp.WaitNotPresent(`[data-testid="email-remove"]`, chromedp.ByQuery)),
+			chromedp.WaitNotPresent(chromedp.CSS(`[data-testid="email-remove"]`))),
 	); err != nil {
 		t.Fatalf("remove address: %v", err)
 	}

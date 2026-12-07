@@ -6,8 +6,6 @@ import (
 	"testing"
 	"time"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 
 	"github.com/MeshTender/MeshTender/internal/store"
@@ -44,22 +42,22 @@ func TestE2EOrgRepeatersSearchSort(t *testing.T) {
 	const visible = `Array.from(document.querySelectorAll('[data-filter-item]')).filter(function(e){return e.offsetParent!==null}).length`
 	var byName, byHeard string
 	var shown int
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open the org's repeaters",
 			chromedp.Navigate(srv.appURL+"/orgs/"+org.Slug+"/repeaters"),
-			chromedp.WaitVisible(`#org-rep-search`, chromedp.ByID),
-			chromedp.Evaluate(order, &byName)),
+			chromedp.WaitVisible(chromedp.ID(`#org-rep-search`)),
+			evalInto(order, &byName)),
 		step("sort by last heard",
-			chromedp.SetValue(`[data-testid="org-rep-sort"]`, "heard:desc", chromedp.ByQuery),
-			chromedp.Evaluate(`document.querySelector('[data-testid="org-rep-sort"]').dispatchEvent(new Event('change'))`, nil),
-			chromedp.Evaluate(order, &byHeard)),
+			chromedp.SetValue(chromedp.CSS(`[data-testid="org-rep-sort"]`), "heard:desc"),
+			chromedp.Evaluate[chromedp.Void](`document.querySelector('[data-testid="org-rep-sort"]').dispatchEvent(new Event('change'))`),
+			evalInto(order, &byHeard)),
 		step("search for one",
-			chromedp.SendKeys(`#org-rep-search`, "brav", chromedp.ByID),
+			chromedp.SendKeys(chromedp.ID(`#org-rep-search`), "brav"),
 			// Measured by layout, not the attribute: a hidden row must actually vanish.
-			chromedp.Evaluate(visible, &shown)),
+			evalInto(visible, &shown)),
 	); err != nil {
 		t.Fatalf("browser run: %v", err)
 	}

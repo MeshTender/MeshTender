@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 )
 
@@ -27,22 +25,22 @@ func TestE2EChannels(t *testing.T) {
 
 	var list, key string
 	var qrDrawn bool
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open the new-channel page",
 			chromedp.Navigate(srv.appURL+"/orgs/"+org.Slug+"/settings/channels/new"),
-			chromedp.WaitVisible(`#channel_name`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`#channel_name`))),
 		step("add #wny",
-			chromedp.SendKeys(`#channel_name`, "#wny", chromedp.ByQuery),
-			reloadedBy(chromedp.Click(`[data-testid="channel-save"]`, chromedp.ByQuery)),
-			chromedp.Text(`[data-testid="channel-list"]`, &list, chromedp.ByQuery)),
+			chromedp.SendKeys(chromedp.CSS(`#channel_name`), "#wny"),
+			reloadedBy(chromedp.Click(chromedp.CSS(`[data-testid="channel-save"]`))),
+			into(chromedp.Text(chromedp.CSS(`[data-testid="channel-list"]`)), &list)),
 		step("find it in the Guide",
 			chromedp.Navigate(srv.appURL+"/orgs/"+org.Slug+"/guide"),
-			chromedp.WaitVisible(`[data-testid="guide-channel"]`, chromedp.ByQuery),
-			chromedp.Text(`[data-testid="guide-channel-key"]`, &key, chromedp.ByQuery),
-			chromedp.Poll(`(function () { var i = document.querySelector('[data-testid="guide-channel"] img'); return !!i && i.complete && i.naturalWidth > 0; })()`, &qrDrawn)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="guide-channel"]`)),
+			into(chromedp.Text(chromedp.CSS(`[data-testid="guide-channel-key"]`)), &key),
+			pollInto(`(function () { var i = document.querySelector('[data-testid="guide-channel"] img'); return !!i && i.complete && i.naturalWidth > 0; })()`, &qrDrawn)),
 	); err != nil {
 		t.Fatalf("browser run: %v", err)
 	}

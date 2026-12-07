@@ -125,7 +125,7 @@ func (f *fakeRepeater) at(prefix string) (time.Time, bool) {
 func installFakeRepeater(t *testing.T, ctx context.Context, startPub string) *fakeRepeater {
 	t.Helper()
 	fake := &fakeRepeater{}
-	chromedp.ListenTarget(ctx, func(ev any) {
+	err := chromedp.Listen(ctx, func(ev any) {
 		b, ok := ev.(*runtime.EventBindingCalled)
 		if !ok {
 			return
@@ -148,16 +148,20 @@ func installFakeRepeater(t *testing.T, ctx context.Context, startPub string) *fa
 				pub = strings.ToLower(id.String())
 			}
 		}
-		// Not inline: chromedp.Run can't be called from inside a listener on the
-		// same context (see acceptDialogs).
-		go func() { _ = chromedp.Run(ctx, chromedp.Evaluate(fmt.Sprintf("window.__fwDerived(%q)", pub), nil)) }()
+		// Not inline: a listener can't send a command on its own context (see
+		// acceptDialogs).
+		go func() {
+			_ = chromedp.Do(ctx, chromedp.Evaluate[chromedp.Void](fmt.Sprintf("window.__fwDerived(%q)", pub)))
+		}()
 	})
-	if err := chromedp.Run(ctx,
-		runtime.AddBinding("fwDerive"),
-		runtime.AddBinding("fwRan"),
-		chromedp.ActionFunc(func(ctx context.Context) error {
-			_, err := page.AddScriptToEvaluateOnNewDocument(fmt.Sprintf(fakeRepeaterJS, startPub)).Do(ctx)
-			return err
+	if err != nil {
+		t.Fatalf("listen for the fake repeater's bindings: %v", err)
+	}
+	if err := chromedp.Do(ctx,
+		call(runtime.AddBinding, runtime.AddBindingParams{Name: "fwDerive"}),
+		call(runtime.AddBinding, runtime.AddBindingParams{Name: "fwRan"}),
+		call(page.AddScriptToEvaluateOnNewDocument, page.AddScriptToEvaluateOnNewDocumentParams{
+			Source: fmt.Sprintf(fakeRepeaterJS, startPub),
 		}),
 	); err != nil {
 		t.Fatalf("install fake repeater: %v", err)

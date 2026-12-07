@@ -8,8 +8,6 @@ import (
 	"testing"
 
 	meshcore "github.com/OwlShack/meshcore-go"
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 
 	"github.com/MeshTender/MeshTender/internal/store"
@@ -60,9 +58,9 @@ func TestE2EOrgPublicMap(t *testing.T) {
 
 	var counts sourceCounts
 	mapURL := srv.rootURL + "/orgs/" + org.Slug + "/repeaters"
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		// Slow on purpose: the map waits on CARTO's style and software WebGL.
 		stepWithin("load the org map", mapLoadTimeout,
 			chromedp.Navigate(mapURL),
@@ -72,10 +70,10 @@ func TestE2EOrgPublicMap(t *testing.T) {
 		// Clustering happens on the worker, so the counts settle a beat after the
 		// layer appears.
 		stepWithin("let the clusters settle", mapLoadTimeout,
-			chromedp.Poll(`(function () {
+			chromedp.Poll[chromedp.Void](`(function () {
 				return window.MESHTENDER_MAPS["map"].map
 					.querySourceFeatures("points").length > 0;
-			})()`, nil, chromedp.WithPollingTimeout(mapLoadTimeout))),
+			})()`, chromedp.WithPollingTimeout(mapLoadTimeout))),
 		step("count the points", mapEval("map", countIn("points"), &counts)),
 	); err != nil {
 		t.Fatalf("browser run against %s: %v", mapURL, err)

@@ -10,8 +10,6 @@ import (
 	"testing"
 	"time"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 
 	"github.com/MeshTender/MeshTender/internal/config"
@@ -37,23 +35,23 @@ func TestE2ECompanionRegistrationAndOrgPages(t *testing.T) {
 	defer cancel()
 
 	var pending bool
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open the register form",
 			chromedp.Navigate(srv.appURL+"/nodes"),
-			chromedp.Click(`[data-testid="node-new"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="node-new-companion"]`, chromedp.ByQuery),
-			chromedp.Click(`[data-testid="node-new-companion"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`#companion-name`, chromedp.ByQuery)),
+			chromedp.Click(chromedp.CSS(`[data-testid="node-new"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="node-new-companion"]`)),
+			chromedp.Click(chromedp.CSS(`[data-testid="node-new-companion"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`#companion-name`))),
 		step("register the companion",
-			chromedp.SendKeys(`#companion-name`, "My T1", chromedp.ByQuery),
-			chromedp.SendKeys(`#companion-key`, key, chromedp.ByQuery),
-			chromedp.Submit(`#companion-name`, chromedp.ByQuery),
+			chromedp.SendKeys(chromedp.CSS(`#companion-name`), "My T1"),
+			chromedp.SendKeys(chromedp.CSS(`#companion-key`), key),
+			chromedp.Submit(chromedp.CSS(`#companion-name`)),
 			waitForLocation(srv.appURL+"/companions/"),
-			chromedp.WaitVisible(`[data-testid="companion-pending"]`, chromedp.ByQuery),
-			chromedp.Evaluate(`!!document.querySelector('[data-testid="companion-pending"]')`, &pending)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="companion-pending"]`)),
+			evalInto(`!!document.querySelector('[data-testid="companion-pending"]')`, &pending)),
 	); err != nil {
 		t.Fatalf("register companion: %v", err)
 	}
@@ -76,23 +74,23 @@ func TestE2ECompanionRegistrationAndOrgPages(t *testing.T) {
 	}
 
 	var companionText, activityText, observersText string
-	if err := chromedp.Run(bctx,
+	if err := chromedp.Do(bctx,
 		step("see the check-in on the companion page",
 			chromedp.Reload(),
-			chromedp.WaitVisible(`[data-testid="checkins"]`, chromedp.ByQuery),
-			chromedp.Text(`#main-content`, &companionText, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="checkins"]`)),
+			into(chromedp.Text(chromedp.CSS(`#main-content`)), &companionText)),
 		step("see it in the org's check-ins",
 			chromedp.Navigate(srv.appURL+"/orgs/"+org.Slug+"/activity"),
-			chromedp.WaitVisible(`[data-testid="activity"]`, chromedp.ByQuery),
-			chromedp.Text(`[data-testid="activity"]`, &activityText, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="activity"]`)),
+			into(chromedp.Text(chromedp.CSS(`[data-testid="activity"]`)), &activityText)),
 		// The broker lives under Settings.
 		step("open the org's Settings",
-			chromedp.Click(`[data-testid="org-tab-settings"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="org-settings-nav"]`, chromedp.ByQuery)),
+			chromedp.Click(chromedp.CSS(`[data-testid="org-tab-settings"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="org-settings-nav"]`))),
 		step("open Settings › MQTT",
-			chromedp.Click(`[data-testid="org-settings-mqtt"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="broker-card"]`, chromedp.ByQuery),
-			chromedp.Text(`[data-testid="broker-card"]`, &observersText, chromedp.ByQuery)),
+			chromedp.Click(chromedp.CSS(`[data-testid="org-settings-mqtt"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="broker-card"]`)),
+			into(chromedp.Text(chromedp.CSS(`[data-testid="broker-card"]`)), &observersText)),
 	); err != nil {
 		t.Fatalf("browse check-in pages: %v", err)
 	}
@@ -110,16 +108,16 @@ func TestE2ECompanionRegistrationAndOrgPages(t *testing.T) {
 
 	// Remove it through the data-confirm form. It lands back on the Nodes list,
 	// which still holds the user's repeater.
-	acceptDialogs(bctx)
+	acceptDialogs(t, bctx)
 	var nodesText string
-	if err := chromedp.Run(bctx,
+	if err := chromedp.Do(bctx,
 		step("open the companion",
 			chromedp.Navigate(srv.appURL+"/companions/"+list[0].PublicID)),
 		step("delete it",
-			chromedp.Click(`form[action$="/delete"] button`, chromedp.ByQuery),
+			chromedp.Click(chromedp.CSS(`form[action$="/delete"] button`)),
 			waitForLocation(srv.appURL+"/nodes"),
-			chromedp.WaitVisible(`[data-testid="node-list"]`, chromedp.ByQuery),
-			chromedp.Text(`[data-testid="node-list"]`, &nodesText, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="node-list"]`)),
+			into(chromedp.Text(chromedp.CSS(`[data-testid="node-list"]`)), &nodesText)),
 	); err != nil {
 		t.Fatalf("delete companion: %v", err)
 	}
@@ -148,22 +146,22 @@ func TestE2ENetScheduleAndRoster(t *testing.T) {
 
 	var zone string
 	var hasAuto bool
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open the new-net form",
 			chromedp.Navigate(srv.appURL+"/orgs/"+org.Slug+"/settings/nets/new"),
 			// Options in a closed select never count as visible; wait for the
 			// picker to have rebuilt the list instead.
-			chromedp.Poll(`document.querySelector("#net-timezone optgroup") !== null`, nil),
-			chromedp.Evaluate(`document.getElementById("net-timezone").value`, &zone),
-			chromedp.Evaluate(`!!document.querySelector('#net-timezone option[value=""]')`, &hasAuto)),
+			chromedp.Poll[chromedp.Void](`document.querySelector("#net-timezone optgroup") !== null`),
+			evalInto(`document.getElementById("net-timezone").value`, &zone),
+			evalInto(`!!document.querySelector('#net-timezone option[value=""]')`, &hasAuto)),
 		step("create the net",
-			chromedp.SendKeys(`#net-name`, "Sunday Net", chromedp.ByQuery),
-			chromedp.Submit(`#net-name`, chromedp.ByQuery),
+			chromedp.SendKeys(chromedp.CSS(`#net-name`), "Sunday Net"),
+			chromedp.Submit(chromedp.CSS(`#net-name`)),
 			// A new net lands on its settings page.
-			chromedp.WaitVisible(`[data-testid="net-schedule-form"]`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="net-schedule-form"]`))),
 	); err != nil {
 		t.Fatalf("create net: %v", err)
 	}
@@ -195,11 +193,11 @@ func TestE2ENetScheduleAndRoster(t *testing.T) {
 	}
 
 	var roster string
-	if err := chromedp.Run(bctx,
+	if err := chromedp.Do(bctx,
 		step("open the live session's roster",
 			chromedp.Navigate(fmt.Sprintf("%s/orgs/%s/nets/%d/sessions/%d", srv.appURL, org.Slug, net.ID, sess.ID)),
-			chromedp.WaitVisible(`[data-testid="roster"]`, chromedp.ByQuery),
-			chromedp.Text(`[data-testid="roster"]`, &roster, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="roster"]`)),
+			into(chromedp.Text(chromedp.CSS(`[data-testid="roster"]`)), &roster)),
 	); err != nil {
 		t.Fatalf("roster: %v", err)
 	}
@@ -244,16 +242,16 @@ func TestE2ENetControlAcknowledgesAndRosterRefreshes(t *testing.T) {
 
 	bctx, cancel, watch := startBrowser(t)
 	defer cancel()
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open the session",
 			chromedp.Navigate(fmt.Sprintf("%s/orgs/%s/nets/%d/sessions/%d", srv.appURL, org.Slug, net.ID, sess.ID)),
-			chromedp.WaitVisible(`[data-testid="acknowledge"]`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="acknowledge"]`))),
 		step("acknowledge the check-in",
-			chromedp.Click(`[data-testid="acknowledge"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="acked"]`, chromedp.ByQuery)),
+			chromedp.Click(chromedp.CSS(`[data-testid="acknowledge"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="acked"]`))),
 	); err != nil {
 		t.Fatalf("acknowledge: %v", err)
 	}
@@ -267,11 +265,11 @@ func TestE2ENetControlAcknowledgesAndRosterRefreshes(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkIn(late.ID, "Late T1")
-	if err := chromedp.Run(bctx,
+	if err := chromedp.Do(bctx,
 		// Slow on purpose: an in-progress roster refreshes every 10s (htmx
 		// polling), so this can take up to two of those.
 		stepWithin("see the roster pick up the late check-in", 25*time.Second,
-			chromedp.Poll(`document.querySelector('[data-testid="roster"]').innerText.includes("Late Comer")`, nil)),
+			chromedp.Poll[chromedp.Void](`document.querySelector('[data-testid="roster"]').innerText.includes("Late Comer")`)),
 	); err != nil {
 		t.Fatalf("roster didn't refresh with the new check-in: %v", err)
 	}
@@ -309,22 +307,22 @@ func TestE2ENetControlAddsCheckIn(t *testing.T) {
 	bctx, cancel, watch := startBrowser(t)
 	defer cancel()
 	var status, added string
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open the session",
 			chromedp.Navigate(fmt.Sprintf("%s/orgs/%s/nets/%d/sessions/%d", srv.appURL, org.Slug, net.ID, sess.ID)),
-			chromedp.WaitVisible(`[data-testid="add-search"]`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="add-search"]`))),
 		step("search for the member",
-			chromedp.SendKeys(`[data-testid="add-search"]`, "rita", chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="add-member"]`, chromedp.ByQuery),
-			chromedp.Text(`[data-testid="add-status"]`, &status, chromedp.ByQuery)),
+			chromedp.SendKeys(chromedp.CSS(`[data-testid="add-search"]`), "rita"),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="add-member"]`)),
+			into(chromedp.Text(chromedp.CSS(`[data-testid="add-status"]`)), &status)),
 		step("add their check-in by hand",
-			chromedp.SetValue(`#add-note`, "on the phone", chromedp.ByQuery),
-			chromedp.Click(`[data-testid="add-member"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="added-by-hand"]`, chromedp.ByQuery),
-			chromedp.Text(`[data-testid="roster"]`, &added, chromedp.ByQuery)),
+			chromedp.SetValue(chromedp.CSS(`#add-note`), "on the phone"),
+			chromedp.Click(chromedp.CSS(`[data-testid="add-member"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="added-by-hand"]`)),
+			into(chromedp.Text(chromedp.CSS(`[data-testid="roster"]`)), &added)),
 	); err != nil {
 		t.Fatalf("add a check-in: %v", err)
 	}
@@ -361,30 +359,30 @@ func TestE2ENetAirSettings(t *testing.T) {
 	const hidden = `document.querySelector('[data-air-field="%s"]').classList.contains("d-none")`
 	var hashtagHiddenBefore, hashtagHiddenAfter, privateHiddenAfter bool
 	var summary, page string
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open the net's settings",
 			chromedp.Navigate(fmt.Sprintf("%s/orgs/%s/settings/nets/%d", srv.appURL, org.Slug, net.ID)),
-			chromedp.WaitVisible(`[data-testid="net-air-save"]`, chromedp.ByQuery),
-			chromedp.Evaluate(fmt.Sprintf(hidden, "hashtag"), &hashtagHiddenBefore)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="net-air-save"]`)),
+			evalInto(fmt.Sprintf(hidden, "hashtag"), &hashtagHiddenBefore)),
 		step("choose a hashtag channel",
-			chromedp.Click(`[data-testid="air-kind-hashtag"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`#air-hashtag`, chromedp.ByQuery),
-			chromedp.Evaluate(fmt.Sprintf(hidden, "hashtag"), &hashtagHiddenAfter),
-			chromedp.Evaluate(fmt.Sprintf(hidden, "private"), &privateHiddenAfter)),
+			chromedp.Click(chromedp.CSS(`[data-testid="air-kind-hashtag"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`#air-hashtag`)),
+			evalInto(fmt.Sprintf(hidden, "hashtag"), &hashtagHiddenAfter),
+			evalInto(fmt.Sprintf(hidden, "private"), &privateHiddenAfter)),
 		step("save the on-air settings",
-			chromedp.SetValue(`#air-hashtag`, "wnynet", chromedp.ByQuery),
-			chromedp.Evaluate(`(() => { const s = document.getElementById("air-scope"); s.value = s.options[1].value; })()`, nil),
-			chromedp.SetValue(`#air-sender`, "Net Control", chromedp.ByQuery),
-			chromedp.Click(`[data-testid="net-air-save"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="flash-ok"]`, chromedp.ByQuery)),
+			chromedp.SetValue(chromedp.CSS(`#air-hashtag`), "wnynet"),
+			chromedp.Evaluate[chromedp.Void](`(() => { const s = document.getElementById("air-scope"); s.value = s.options[1].value; })()`),
+			chromedp.SetValue(chromedp.CSS(`#air-sender`), "Net Control"),
+			chromedp.Click(chromedp.CSS(`[data-testid="net-air-save"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="flash-ok"]`))),
 		step("see them summarized on the net's page",
 			chromedp.Navigate(fmt.Sprintf("%s/orgs/%s/nets/%d", srv.appURL, org.Slug, net.ID)),
-			chromedp.WaitVisible(`[data-testid="net-air-summary"]`, chromedp.ByQuery),
-			chromedp.Text(`[data-testid="net-air-summary"]`, &summary, chromedp.ByQuery),
-			chromedp.Text(`.page-body`, &page, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="net-air-summary"]`)),
+			into(chromedp.Text(chromedp.CSS(`[data-testid="net-air-summary"]`)), &summary),
+			into(chromedp.Text(chromedp.CSS(`.page-body`)), &page)),
 	); err != nil {
 		t.Fatalf("save on-air settings: %v", err)
 	}
@@ -448,17 +446,17 @@ func TestE2ENetModemPanel(t *testing.T) {
 	defer cancel()
 	var connectShown bool
 	var roster, channelLog string
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open the live session",
 			chromedp.Navigate(fmt.Sprintf("%s/orgs/%s/nets/%d/sessions/%d", srv.appURL, org.Slug, net.ID, sess.ID)),
-			chromedp.WaitVisible(`[data-testid="net-modem"]`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="net-modem"]`))),
 		step("read the modem panel, roster and channel log",
-			chromedp.Evaluate(`!!document.querySelector('[data-testid="nc-connect"]') && typeof window.MeshBridge === "object"`, &connectShown),
-			chromedp.Text(`[data-testid="roster"]`, &roster, chromedp.ByQuery),
-			chromedp.Text(`[data-testid="channel-log"]`, &channelLog, chromedp.ByQuery)),
+			evalInto(`!!document.querySelector('[data-testid="nc-connect"]') && typeof window.MeshBridge === "object"`, &connectShown),
+			into(chromedp.Text(chromedp.CSS(`[data-testid="roster"]`)), &roster),
+			into(chromedp.Text(chromedp.CSS(`[data-testid="channel-log"]`)), &channelLog)),
 	); err != nil {
 		t.Fatalf("modem panel: %v", err)
 	}
@@ -517,10 +515,10 @@ func TestE2ENetSessionActionsKeepThePage(t *testing.T) {
 	}
 
 	const samePage = `window.__samePage === true`
-	stillSamePage := func(after string) chromedp.Action {
-		return chromedp.ActionFunc(func(ctx context.Context) error {
-			var same bool
-			if err := chromedp.Evaluate(samePage, &same).Do(ctx); err != nil {
+	stillSamePage := func(after string) action {
+		return chromedp.Func(func(ctx context.Context, t *chromedp.Target) error {
+			same, err := chromedp.Evaluate[bool](samePage)(ctx, t)
+			if err != nil {
 				return err
 			}
 			if !same {
@@ -532,17 +530,15 @@ func TestE2ENetSessionActionsKeepThePage(t *testing.T) {
 	// htmx wires up swapped-in content as it settles, a moment after the swap;
 	// a click before that would be an ordinary form post. Too quick for a
 	// person, not for a test, so each action waits for the settle.
-	settled := chromedp.ActionFunc(func(ctx context.Context) error {
-		if err := chromedp.Poll(`window.__settled === true`, nil).Do(ctx); err != nil {
-			return err
-		}
-		return chromedp.Evaluate(`window.__settled = false`, nil).Do(ctx)
-	})
+	settled := chromedp.Steps(
+		chromedp.Poll[chromedp.Void](`window.__settled === true`),
+		chromedp.Evaluate[chromedp.Void](`window.__settled = false`),
+	)
 	// htmx starts a form's request while handling its submit event, so a submit
 	// from a key press has already counted by the time the key press returns.
-	noAddPost := chromedp.ActionFunc(func(ctx context.Context) error {
-		var posts int
-		if err := chromedp.Evaluate(`window.__addPosts`, &posts).Do(ctx); err != nil {
+	noAddPost := chromedp.Func(func(ctx context.Context, t *chromedp.Target) error {
+		posts, err := chromedp.Evaluate[int](`window.__addPosts`)(ctx, t)
+		if err != nil {
 			return err
 		}
 		if posts != 0 {
@@ -553,55 +549,55 @@ func TestE2ENetSessionActionsKeepThePage(t *testing.T) {
 	bctx, cancel, watch := startBrowser(t)
 	defer cancel()
 	var search, location string
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open the live session",
 			chromedp.Navigate(fmt.Sprintf("%s/orgs/%s/nets/%d/sessions/%d", srv.appURL, org.Slug, net.ID, sess.ID)),
-			chromedp.WaitVisible(`[data-testid="net-modem"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="acknowledge"]`, chromedp.ByQuery),
-			chromedp.Evaluate(`window.__samePage = true;
-				document.body.addEventListener("htmx:afterSettle", () => { window.__settled = true; })`, nil)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="net-modem"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="acknowledge"]`)),
+			chromedp.Evaluate[chromedp.Void](`window.__samePage = true;
+				document.body.addEventListener("htmx:afterSettle", () => { window.__settled = true; })`)),
 		step("show only check-ins",
-			chromedp.Click(`[data-testid="log-filter-checkins"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="log-filter-checkins"].active`, chromedp.ByQuery),
+			chromedp.Click(chromedp.CSS(`[data-testid="log-filter-checkins"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="log-filter-checkins"].active`)),
 			stillSamePage("filtering the log"),
 			settled),
 		step("acknowledge the check-in",
-			chromedp.Click(`[data-testid="acknowledge"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="acked"]`, chromedp.ByQuery),
+			chromedp.Click(chromedp.CSS(`[data-testid="acknowledge"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="acked"]`)),
 			stillSamePage("acknowledging"),
 			settled,
-			chromedp.Evaluate(`location.search`, &location)),
+			evalInto(`location.search`, &location)),
 		step("undo the acknowledgement",
-			chromedp.Click(`[data-testid="log-actions"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="undo"]`, chromedp.ByQuery),
-			chromedp.Click(`[data-testid="undo"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="acknowledge"]`, chromedp.ByQuery),
+			chromedp.Click(chromedp.CSS(`[data-testid="log-actions"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="undo"]`)),
+			chromedp.Click(chromedp.CSS(`[data-testid="undo"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="acknowledge"]`)),
 			stillSamePage("undoing"),
 			settled),
 		step("add a check-in by hand",
-			chromedp.SendKeys(`[data-testid="add-search"]`, "rita", chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="add-member"]`, chromedp.ByQuery),
+			chromedp.SendKeys(chromedp.CSS(`[data-testid="add-search"]`), "rita"),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="add-member"]`)),
 			settled,
 			// Enter in the search picks no one, so it mustn't submit the form.
 			// The form posts with htmx, so a submit wouldn't reload the page;
 			// count the form's own requests to see one.
-			chromedp.Evaluate(`window.__addPosts = 0;
+			chromedp.Evaluate[chromedp.Void](`window.__addPosts = 0;
 				const addForm = document.querySelector("[data-nc-add]");
-				addForm.addEventListener("htmx:beforeRequest", e => { if (e.target === addForm) window.__addPosts++; })`, nil),
+				addForm.addEventListener("htmx:beforeRequest", e => { if (e.target === addForm) window.__addPosts++; })`),
 			pressEnter(`[data-testid="add-search"]`),
 			noAddPost,
 			stillSamePage("pressing Enter in the member search"),
-			chromedp.Click(`[data-testid="add-member"]`, chromedp.ByQuery)),
+			chromedp.Click(chromedp.CSS(`[data-testid="add-member"]`))),
 		step("see the hand-added check-in",
-			chromedp.WaitVisible(`[data-testid="added-by-hand"]`, chromedp.ByQuery),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="added-by-hand"]`)),
 			stillSamePage("adding a check-in")),
 		step("see the search start over",
 			// The search starts over, so Rita's stale Add button is gone.
-			chromedp.WaitNotPresent(`[data-testid="add-member"]`, chromedp.ByQuery),
-			chromedp.Value(`[data-testid="add-search"]`, &search, chromedp.ByQuery)),
+			chromedp.WaitNotPresent(chromedp.CSS(`[data-testid="add-member"]`)),
+			into(chromedp.Value(chromedp.CSS(`[data-testid="add-search"]`)), &search)),
 	); err != nil {
 		t.Fatalf("net control actions: %v", err)
 	}

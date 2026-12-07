@@ -6,9 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
-	"github.com/chromedp/cdproto/runtime"
 	"github.com/chromedp/chromedp"
 )
 
@@ -34,9 +31,6 @@ func TestE2ELogout(t *testing.T) {
 		const prot = await fetch('/repeaters', { redirect: 'manual' });
 		return { logoutType: lo.type, protType: prot.type, protStatus: prot.status };
 	})()`
-	awaitPromise := func(p *runtime.EvaluateParams) *runtime.EvaluateParams {
-		return p.WithAwaitPromise(true)
-	}
 
 	var formAction string
 	var result struct {
@@ -44,17 +38,17 @@ func TestE2ELogout(t *testing.T) {
 		ProtType   string `json:"protType"`
 		ProtStatus int    `json:"protStatus"`
 	}
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open the dashboard",
 			chromedp.Navigate(dash),
 			// The sign-out form lives in the user-menu dropdown (present in the DOM even
 			// while the dropdown is collapsed).
-			chromedp.WaitReady(`[data-testid="logout-form"]`, chromedp.ByQuery),
-			chromedp.AttributeValue(`[data-testid="logout-form"]`, "action", &formAction, nil)),
-		step("sign out and probe the session", chromedp.Evaluate(logoutAndProbe, &result, awaitPromise)),
+			chromedp.WaitReady(chromedp.CSS(`[data-testid="logout-form"]`)),
+			attributeInto(`[data-testid="logout-form"]`, "action", &formAction)),
+		step("sign out and probe the session", evalInto(logoutAndProbe, &result, chromedp.EvalAwaitPromise)),
 	); err != nil {
 		t.Fatalf("browser run against %s: %v", dash, err)
 	}

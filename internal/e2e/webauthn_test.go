@@ -20,18 +20,17 @@ import (
 // WebAuthn requires comes from the HTTPS harness; startBrowser already trusts
 // its self-signed cert.)
 func virtualAuthenticator(ctx context.Context) error {
-	return chromedp.Run(ctx,
-		webauthn.Enable(),
-		chromedp.ActionFunc(func(ctx context.Context) error {
-			_, err := webauthn.AddVirtualAuthenticator(&webauthn.VirtualAuthenticatorOptions{
+	return chromedp.Do(ctx,
+		call(webauthn.Enable, webauthn.EnableParams{}),
+		call(webauthn.AddVirtualAuthenticator, webauthn.AddVirtualAuthenticatorParams{
+			Options: &webauthn.VirtualAuthenticatorOptions{
 				Protocol:                    webauthn.AuthenticatorProtocolCtap2,
 				Transport:                   webauthn.AuthenticatorTransportInternal,
 				HasResidentKey:              true,
 				HasUserVerification:         true,
 				IsUserVerified:              true,
 				AutomaticPresenceSimulation: true,
-			}).Do(ctx)
-			return err
+			},
 		}),
 	)
 }
@@ -76,13 +75,13 @@ func TestPasskeySignupCeremony(t *testing.T) {
 		t.Fatalf("account should not exist before the ceremony (err=%v)", err)
 	}
 
-	if err := chromedp.Run(ctx,
+	if err := chromedp.Do(ctx,
 		step("open the sign-up page",
 			chromedp.Navigate(e.authURL+"/signup"),
-			chromedp.WaitVisible("#signup-passkey-btn", chromedp.ByID)),
+			chromedp.WaitVisible(chromedp.ID("#signup-passkey-btn"))),
 		step("sign up with a passkey",
-			chromedp.SendKeys("#username", username, chromedp.ByID),
-			chromedp.Click("#signup-passkey-btn", chromedp.ByID)),
+			chromedp.SendKeys(chromedp.ID("#username"), username),
+			chromedp.Click(chromedp.ID("#signup-passkey-btn"))),
 	); err != nil {
 		t.Fatalf("drive signup page: %v", err)
 	}
@@ -91,8 +90,8 @@ func TestPasskeySignupCeremony(t *testing.T) {
 	if u == nil {
 		// Surface the on-page status for diagnostics.
 		var status string
-		_ = chromedp.Run(ctx, step("read the passkey status",
-			chromedp.Text("#passkey-status", &status, chromedp.ByID, chromedp.AtLeast(0))))
+		_ = chromedp.Do(ctx, step("read the passkey status",
+			into(chromedp.Text(chromedp.ID("#passkey-status"), chromedp.AtLeast(0)), &status)))
 		t.Fatalf("account was not created by the passkey ceremony; page status = %q", status)
 	}
 

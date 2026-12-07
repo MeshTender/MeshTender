@@ -9,8 +9,6 @@ import (
 	"time"
 
 	meshcore "github.com/OwlShack/meshcore-go"
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 
 	"github.com/MeshTender/MeshTender/internal/observe"
@@ -56,23 +54,23 @@ func TestE2EConsoleThroughObserver(t *testing.T) {
 	defer cancel()
 
 	var option, button, refusal, logText string
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open the Configure tab",
 			chromedp.Navigate(srv.appURL+"/repeaters/"+rep.PublicID+"/configure"),
-			chromedp.WaitVisible(`[data-testid="transport"]`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="transport"]`))),
 		step("choose the observer",
-			chromedp.TextContent(`[data-testid="transport"] optgroup option`, &option, chromedp.ByQuery),
+			into(chromedp.TextContent(chromedp.CSS(`[data-testid="transport"] optgroup option`)), &option),
 			chooseTransport("observer:"+observer.String()),
-			chromedp.Text(`#connect-label`, &button, chromedp.ByQuery)),
+			into(chromedp.Text(chromedp.CSS(`#connect-label`)), &button)),
 		step("connect without a serial port",
-			chromedp.WaitEnabled(`[data-testid="connect"]`, chromedp.ByQuery),
-			chromedp.Click(`[data-testid="connect"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`#log li.ev-error`, chromedp.ByQuery),
-			chromedp.Text(`#log li.ev-error`, &refusal, chromedp.ByQuery),
-			chromedp.Text(`#log`, &logText, chromedp.ByQuery)),
+			chromedp.WaitEnabled(chromedp.CSS(`[data-testid="connect"]`)),
+			chromedp.Click(chromedp.CSS(`[data-testid="connect"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`#log li.ev-error`)),
+			into(chromedp.Text(chromedp.CSS(`#log li.ev-error`)), &refusal),
+			into(chromedp.Text(chromedp.CSS(`#log`)), &logText)),
 	); err != nil {
 		t.Fatalf("browser run: %v", err)
 	}
@@ -91,23 +89,23 @@ func TestE2EConsoleThroughObserver(t *testing.T) {
 
 	// A region typed in and used for a session is remembered for next time.
 	var listed, typed string
-	if err := chromedp.Run(bctx,
+	if err := chromedp.Do(bctx,
 		step("connect in a region that isn't on the list",
 			chromedp.Navigate(srv.appURL+"/repeaters/"+rep.PublicID+"/configure"),
-			chromedp.WaitVisible(`[data-testid="transport"]`, chromedp.ByQuery),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="transport"]`)),
 			chooseTransport("observer:"+observer.String()),
-			chromedp.Click(`[data-testid="conn-options"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`#scope-region`, chromedp.ByQuery),
-			chromedp.SetValue(`#scope-region`, "", chromedp.ByQuery),
-			chromedp.Evaluate(`document.getElementById("scope-region").dispatchEvent(new Event("change"))`, nil),
-			chromedp.SendKeys(`#scope`, "buf", chromedp.ByQuery),
-			chromedp.Click(`[data-testid="connect"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`#log li.ev-error`, chromedp.ByQuery)),
+			chromedp.Click(chromedp.CSS(`[data-testid="conn-options"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`#scope-region`)),
+			chromedp.SetValue(chromedp.CSS(`#scope-region`), ""),
+			chromedp.Evaluate[chromedp.Void](`document.getElementById("scope-region").dispatchEvent(new Event("change"))`),
+			chromedp.SendKeys(chromedp.CSS(`#scope`), "buf"),
+			chromedp.Click(chromedp.CSS(`[data-testid="connect"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`#log li.ev-error`))),
 		step("come back to it remembered",
 			chromedp.Navigate(srv.appURL+"/repeaters/"+rep.PublicID+"/configure"),
-			chromedp.WaitVisible(`[data-testid="transport"]`, chromedp.ByQuery),
-			chromedp.Value(`#scope-region`, &listed, chromedp.ByQuery),
-			chromedp.Value(`#scope`, &typed, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="transport"]`)),
+			into(chromedp.Value(chromedp.CSS(`#scope-region`)), &listed),
+			into(chromedp.Value(chromedp.CSS(`#scope`)), &typed)),
 	); err != nil {
 		t.Fatalf("browser run: %v", err)
 	}

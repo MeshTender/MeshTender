@@ -5,8 +5,6 @@ package e2e
 import (
 	"testing"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 
 	"github.com/MeshTender/MeshTender/internal/store"
@@ -39,19 +37,19 @@ func TestE2EOrgLinksReorder(t *testing.T) {
 	defer cancel()
 
 	var before, moved string
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open Settings › Profile",
 			chromedp.Navigate(srv.appURL+"/orgs/"+org.Slug+"/settings"),
-			chromedp.WaitVisible(`[data-testid="settings-links"] .link-row`, chromedp.ByQuery),
-			chromedp.Evaluate(moveState, &before)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="settings-links"] .link-row`)),
+			evalInto(moveState, &before)),
 		step("move the second link up",
-			chromedp.Click(`[data-testid="settings-links"] .link-row:nth-child(2) .move-link-up`, chromedp.ByQuery),
-			chromedp.Evaluate(moveState, &moved)),
+			chromedp.Click(chromedp.CSS(`[data-testid="settings-links"] .link-row:nth-child(2) .move-link-up`)),
+			evalInto(moveState, &moved)),
 		step("save",
-			reloadedBy(chromedp.Click(`[data-testid="save-links"]`, chromedp.ByQuery))),
+			reloadedBy(chromedp.Click(chromedp.CSS(`[data-testid="save-links"]`)))),
 	); err != nil {
 		t.Fatalf("browser run: %v", err)
 	}
@@ -84,17 +82,17 @@ func TestE2EUserLinksReorderKeepsPrimary(t *testing.T) {
 	bctx, cancel, watch := startBrowser(t)
 	defer cancel()
 
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open the account page",
 			chromedp.Navigate(srv.authURL+"/account"),
-			chromedp.WaitVisible(`form[data-link-editor] .link-row`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`form[data-link-editor] .link-row`))),
 		step("move the second link up",
-			chromedp.Click(`[data-link-rows] .link-row:nth-child(2) .move-link-up`, chromedp.ByQuery)),
+			chromedp.Click(chromedp.CSS(`[data-link-rows] .link-row:nth-child(2) .move-link-up`))),
 		step("save",
-			reloadedBy(chromedp.Click(`[data-testid="profile-save"]`, chromedp.ByQuery))),
+			reloadedBy(chromedp.Click(chromedp.CSS(`[data-testid="profile-save"]`)))),
 	); err != nil {
 		t.Fatalf("browser run: %v", err)
 	}

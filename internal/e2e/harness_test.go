@@ -46,6 +46,7 @@ import (
 	"time"
 
 	meshcore "github.com/OwlShack/meshcore-go"
+	"github.com/chromedp/cdproto/cdp"
 	"github.com/chromedp/cdproto/emulation"
 	"github.com/chromedp/cdproto/input"
 	cdplog "github.com/chromedp/cdproto/log"
@@ -54,6 +55,7 @@ import (
 	"github.com/chromedp/cdproto/runtime"
 	"github.com/chromedp/cdproto/security"
 	"github.com/chromedp/chromedp"
+	"github.com/chromedp/chromedp/remote"
 	"golang.org/x/crypto/bcrypt"
 
 	"github.com/MeshTender/MeshTender/internal/auth"
@@ -357,12 +359,16 @@ func (e *e2eServer) setPassword(t *testing.T, userID int64, plaintext string) {
 // element instead is a trap: any selector that already matches the current page
 // returns immediately, and a Navigate issued while a redirect is still in flight
 // fails with ERR_ABORTED.
-func waitForLocation(prefix string) chromedp.ActionFunc {
-	return func(ctx context.Context) error {
+func waitForLocation(prefix string) action {
+	return chromedp.Func(func(ctx context.Context, t *chromedp.Target) error {
 		var loc string
 		for {
-			if err := chromedp.Location(&loc).Do(ctx); err == nil && strings.HasPrefix(loc, prefix) {
-				return nil
+			got, err := chromedp.Location()(ctx, t)
+			if err == nil {
+				loc = got
+				if strings.HasPrefix(loc, prefix) {
+					return nil
+				}
 			}
 			// No clock of its own: the step it runs in bounds it.
 			select {
@@ -371,7 +377,7 @@ func waitForLocation(prefix string) chromedp.ActionFunc {
 			case <-time.After(100 * time.Millisecond):
 			}
 		}
-	}
+	})
 }
 
 // addPasskeyOnAccountPage registers a passkey through the account page's own UI
@@ -383,14 +389,14 @@ func waitForLocation(prefix string) chromedp.ActionFunc {
 // navigating away as soon as the row lands can abort the response carrying the
 // new cookie — leaving the browser holding the destroyed token, and every later
 // request signed out.
-func addPasskeyOnAccountPage(authURL string) chromedp.Tasks {
-	return chromedp.Tasks{
-		chromedp.Navigate(authURL + "/account"),
+func addPasskeyOnAccountPage(authURL string) action {
+	return chromedp.Steps(
+		chromedp.Navigate(authURL+"/account"),
 		// The add-a-passkey form lives behind the Passkeys row's toggle.
 		expandSection("manage-passkeys", "#add-passkey-btn"),
-		chromedp.Click("#add-passkey-btn", chromedp.ByID),
-		waitForLocation(authURL + "/account?pk="),
-	}
+		chromedp.Click(chromedp.ID("add-passkey-btn")),
+		waitForLocation(authURL+"/account?pk="),
+	)
 }
 
 // expandSection opens a collapsed panel and waits for something inside it to be
@@ -398,19 +404,19 @@ func addPasskeyOnAccountPage(authURL string) chromedp.Tasks {
 // behind a toggle button, so a test has to open the row before it can type in it.
 // Only call it on a closed panel — a second click would collapse it again (rows
 // carrying a flash message render already open).
-func expandSection(toggleTestID, wantVisible string) chromedp.Tasks {
-	toggle := `[data-testid="` + toggleTestID + `"]`
-	return chromedp.Tasks{
-		chromedp.WaitVisible(toggle, chromedp.ByQuery),
-		chromedp.Click(toggle, chromedp.ByQuery),
+func expandSection(toggleTestID, wantVisible string) action {
+	toggle := chromedp.CSS(`[data-testid="` + toggleTestID + `"]`)
+	return chromedp.Steps(
+		chromedp.WaitVisible(toggle),
+		chromedp.Click(toggle),
 		// Wait out the expand animation before anything clicks inside the panel.
 		// Bootstrap marks a collapse mid-transition with .collapsing and its
 		// contents keep moving until that class is gone — a click dispatched at
 		// coordinates sampled during the slide lands on whatever has scrolled into
 		// that spot instead.
-		chromedp.Poll(`!document.querySelector(".collapsing")`, nil),
-		chromedp.WaitVisible(wantVisible, chromedp.ByQuery),
-	}
+		chromedp.Poll[chromedp.Void](`!document.querySelector(".collapsing")`),
+		chromedp.WaitVisible(chromedp.CSS(wantVisible)),
+	)
 }
 
 // ---- maps ---------------------------------------------------------------
@@ -426,11 +432,11 @@ func expandSection(toggleTestID, wantVisible string) chromedp.Tasks {
 
 // mapReady waits until the map in the given container has its style loaded and the
 // page's own layer on it.
-func mapReady(elID, layer string) chromedp.Action {
-	return chromedp.Poll(fmt.Sprintf(`(function () {
+func mapReady(elID, layer string) action {
+	return chromedp.Poll[chromedp.Void](fmt.Sprintf(`(function () {
 		var e = window.MESHTENDER_MAPS && window.MESHTENDER_MAPS[%q];
 		return !!(e && e.map && e.map.isStyleLoaded() && e.map.getLayer(%q));
-	})()`, elID, layer), nil, chromedp.WithPollingTimeout(mapLoadTimeout))
+	})()`, elID, layer), chromedp.WithPollingTimeout(mapLoadTimeout))
 }
 
 // mapLoadTimeout is how long a map may take to load: its style, tiles and
@@ -438,9 +444,10 @@ func mapReady(elID, layer string) chromedp.Action {
 // software. A step that waits for a map runs with stepWithin and this limit.
 const mapLoadTimeout = 30 * time.Second
 
-// mapEval evaluates expr with `map` bound to the named container's MapLibre map.
-func mapEval(elID, expr string, res any) chromedp.Action {
-	return chromedp.Evaluate(fmt.Sprintf(
+// mapEval evaluates expr with `map` bound to the named container's MapLibre map,
+// storing its result in res.
+func mapEval[T any](elID, expr string, res *T) action {
+	return evalInto(fmt.Sprintf(
 		`(function (map) { %s })(window.MESHTENDER_MAPS[%q].map)`, expr, elID), res)
 }
 
@@ -525,11 +532,14 @@ func startBrowser(t *testing.T) (context.Context, context.CancelFunc, *consoleWa
 	t.Helper()
 	wsURL := devtoolsWebSocket(t)
 
-	allocCtx, cancelAlloc := chromedp.NewRemoteAllocator(context.Background(), wsURL)
+	allocCtx, cancelAlloc := remote.NewAllocator(context.Background(), wsURL)
 	ctx, cancelCtx := chromedp.NewContext(allocCtx)
 
+	// Listen, not chromedp.Console: a listener sees an event before the action
+	// that caused it returns, so a violation is recorded by the time a test calls
+	// assertClean. Console's iterator delivers from another goroutine, later.
 	watch := &consoleWatch{}
-	chromedp.ListenTarget(ctx, func(ev interface{}) {
+	err := chromedp.Listen(ctx, func(ev any) {
 		switch e := ev.(type) {
 		case *cdplog.EventEntryAdded:
 			// CSP violations arrive here with source="security", level="error".
@@ -546,10 +556,15 @@ func startBrowser(t *testing.T) (context.Context, context.CancelFunc, *consoleWa
 			}
 		}
 	})
+	if err != nil {
+		cancelCtx()
+		cancelAlloc()
+		t.Fatalf("listen to the browser console: %v", err)
+	}
 
 	// The suite serves a self-signed cert; trust it for every test (also gives
-	// WebAuthn its required secure context). This first Run also creates the
-	// target the listener above attaches to.
+	// WebAuthn its required secure context). Listen above already created the
+	// target it attaches to.
 	//
 	// And no motion. chromedp clicks by measuring where an element is, then
 	// pressing the mouse there; anything still moving in between — a smooth
@@ -558,11 +573,11 @@ func startBrowser(t *testing.T) (context.Context, context.CancelFunc, *consoleWa
 	// unlucky (TestE2EPageIsStillOnceLoaded). Tabler honors the user setting
 	// for reduced motion by turning all of that off, so ask for it: once a page
 	// has loaded, it stays still. No test is about animation.
-	if err := chromedp.Run(ctx,
-		security.SetIgnoreCertificateErrors(true),
-		emulation.SetEmulatedMedia().WithFeatures([]*emulation.MediaFeature{
+	if err := chromedp.Do(ctx,
+		call(security.SetIgnoreCertificateErrors, security.SetIgnoreCertificateErrorsParams{Ignore: true}),
+		call(emulation.SetEmulatedMedia, emulation.SetEmulatedMediaParams{Features: []*emulation.MediaFeature{
 			{Name: "prefers-reduced-motion", Value: "reduce"},
-		}),
+		}}),
 	); err != nil {
 		cancelCtx()
 		cancelAlloc()
@@ -571,7 +586,7 @@ func startBrowser(t *testing.T) (context.Context, context.CancelFunc, *consoleWa
 
 	// Every test runs under testDeadline, so one that hangs fails on its own,
 	// by name, rather than stalling until go test's -timeout kills the whole
-	// run. Derived after the first Run: cancelling a derived context doesn't
+	// run. Derived after the first Do: cancelling a derived context doesn't
 	// close the tab, which cancelCtx does.
 	ctx, cancelDeadline := context.WithTimeout(ctx, testDeadline)
 	cancel := func() { cancelDeadline(); cancelCtx(); cancelAlloc() }
@@ -596,22 +611,22 @@ const (
 // step runs actions as one named step that must finish within stepTimeout. A
 // timeout or failure names the step:
 //
-//	chromedp.Run(ctx,
+//	chromedp.Do(ctx,
 //		step("open the MQTT settings",
-//			chromedp.Click(`[data-testid="org-settings-mqtt"]`, chromedp.ByQuery),
-//			chromedp.WaitVisible(`[data-testid="broker-card"]`, chromedp.ByQuery)),
+//			chromedp.Click(chromedp.CSS(`[data-testid="org-settings-mqtt"]`)),
+//			chromedp.WaitVisible(chromedp.CSS(`[data-testid="broker-card"]`))),
 //	)
-func step(name string, actions ...chromedp.Action) chromedp.Action {
+func step(name string, actions ...action) action {
 	return stepWithin(name, stepTimeout, actions...)
 }
 
 // stepWithin is step with its own limit, for a step that is slow on purpose;
 // say why where it's used.
-func stepWithin(name string, limit time.Duration, actions ...chromedp.Action) chromedp.Action {
-	return chromedp.ActionFunc(func(ctx context.Context) error {
+func stepWithin(name string, limit time.Duration, actions ...action) action {
+	return chromedp.Func(func(ctx context.Context, t *chromedp.Target) error {
 		ctx, cancel := context.WithTimeout(ctx, limit)
 		defer cancel()
-		if err := chromedp.Tasks(actions).Do(ctx); err != nil {
+		if _, err := chromedp.Steps(actions...)(ctx, t); err != nil {
 			return fmt.Errorf("step %q: %w", name, err)
 		}
 		return nil
@@ -628,26 +643,29 @@ func stepWithin(name string, limit time.Duration, actions ...chromedp.Action) ch
 // (implicit form submission, a search input's search event) even when the
 // page's keydown handler cancelled Enter, which a person typing can never
 // cause.
-func pressEnter(sel string) chromedp.Action {
-	key := func(t input.KeyType) *input.DispatchKeyEventParams {
-		return input.DispatchKeyEvent(t).WithKey("Enter").WithCode("Enter").WithWindowsVirtualKeyCode(13)
+func pressEnter(sel string) action {
+	key := func(typ input.DispatchKeyEventType, text string) action {
+		return call(input.DispatchKeyEvent, input.DispatchKeyEventParams{
+			Type: typ, Key: "Enter", Code: "Enter", WindowsVirtualKeyCode: 13,
+			Text: text, UnmodifiedText: text,
+		})
 	}
-	return chromedp.Tasks{
-		chromedp.Focus(sel, chromedp.ByQuery),
-		key(input.KeyRawDown),
-		key(input.KeyChar).WithText("\r").WithUnmodifiedText("\r"),
-		key(input.KeyUp),
-	}
+	return chromedp.Steps(
+		chromedp.Focus(chromedp.CSS(sel)),
+		key(input.DispatchKeyEventTypeRawKeyDown, ""),
+		key(input.DispatchKeyEventTypeChar, "\r"),
+		key(input.DispatchKeyEventTypeKeyUp, ""),
+	)
 }
 
 // chooseTransport picks value ("usb", "air" or "observer:<key>") in the
 // Configure tab's "Send with" select, firing the change event a person's choice
 // would.
-func chooseTransport(value string) chromedp.Action {
-	return chromedp.Tasks{
-		chromedp.SetValue(`[data-testid="transport"]`, value, chromedp.ByQuery),
-		chromedp.Evaluate(`document.querySelector('[data-testid="transport"]').dispatchEvent(new Event("change"))`, nil),
-	}
+func chooseTransport(value string) action {
+	return chromedp.Steps(
+		chromedp.SetValue(chromedp.CSS(`[data-testid="transport"]`), value),
+		chromedp.Evaluate[chromedp.Void](`document.querySelector('[data-testid="transport"]').dispatchEvent(new Event("change"))`),
+	)
 }
 
 // reloadedBy runs trigger (a click that submits a form, say) and waits for the
@@ -660,14 +678,13 @@ func chooseTransport(value string) chromedp.Action {
 // document and dies with it ("Inspected target navigated or closed"), and the
 // navigation is exactly what this waits for. Errors while the old page unloads
 // mean "not yet"; the step bounds the whole wait.
-func reloadedBy(trigger chromedp.Action) chromedp.Action {
-	return chromedp.Tasks{
-		chromedp.Evaluate(`window.__e2eOldPage = true`, nil),
+func reloadedBy(trigger action) action {
+	return chromedp.Steps(
+		chromedp.Evaluate[chromedp.Void](`window.__e2eOldPage = true`),
 		trigger,
-		chromedp.ActionFunc(func(ctx context.Context) error {
+		chromedp.Func(func(ctx context.Context, t *chromedp.Target) error {
 			for {
-				var loaded bool
-				err := chromedp.Evaluate(`!window.__e2eOldPage && document.readyState === "complete"`, &loaded).Do(ctx)
+				loaded, err := chromedp.Evaluate[bool](`!window.__e2eOldPage && document.readyState === "complete"`)(ctx, t)
 				if err == nil && loaded {
 					return nil
 				}
@@ -678,7 +695,7 @@ func reloadedBy(trigger chromedp.Action) chromedp.Action {
 				}
 			}
 		}),
-	}
+	)
 }
 
 // acceptDialogs auto-accepts window.confirm/alert dialogs for the rest of the
@@ -686,17 +703,23 @@ func reloadedBy(trigger chromedp.Action) chromedp.Action {
 // ui.js): the dialog blocks the page, so a click that opens one never completes
 // and the submit never reaches the server.
 //
-// The handler runs in its own goroutine because chromedp.Run can't be called
-// from inside a target listener on the same context — the listener holds the
-// dispatch loop, so an inline Run would deadlock against itself.
-func acceptDialogs(ctx context.Context) *dialogLog {
+// The handler answers from its own goroutine because a listener runs in the
+// loop that reads the tab's messages, so a command sent inline would wait for a
+// reply only that blocked loop can read.
+func acceptDialogs(t *testing.T, ctx context.Context) *dialogLog {
+	t.Helper()
 	log := &dialogLog{}
-	chromedp.ListenTarget(ctx, func(ev interface{}) {
+	err := chromedp.Listen(ctx, func(ev any) {
 		if e, ok := ev.(*page.EventJavascriptDialogOpening); ok {
 			log.add(e.Message)
-			go func() { _ = chromedp.Run(ctx, page.HandleJavaScriptDialog(true)) }()
+			go func() {
+				_, _ = chromedp.Call(ctx, page.HandleJavaScriptDialog, page.HandleJavaScriptDialogParams{Accept: true})
+			}()
 		}
 	})
+	if err != nil {
+		t.Fatalf("listen for dialogs: %v", err)
+	}
 	return log
 }
 
@@ -715,8 +738,8 @@ func (d *dialogLog) add(msg string) {
 
 // waitFor waits for a dialog whose message contains substr; the step it runs in
 // bounds the wait.
-func (d *dialogLog) waitFor(substr string) chromedp.Action {
-	return chromedp.ActionFunc(func(ctx context.Context) error {
+func (d *dialogLog) waitFor(substr string) action {
+	return chromedp.Func(func(ctx context.Context, _ *chromedp.Target) error {
 		for {
 			d.mu.Lock()
 			seen := slices.ContainsFunc(d.messages, func(m string) bool { return strings.Contains(m, substr) })
@@ -768,21 +791,78 @@ func devtoolsWebSocket(t *testing.T) string {
 
 // setSessionCookie injects the app session cookie for the browser-facing host,
 // so the browser is authenticated before it navigates.
-func setSessionCookie(c *http.Cookie) chromedp.Action {
-	return chromedp.ActionFunc(func(ctx context.Context) error {
+func setSessionCookie(c *http.Cookie) action {
+	return chromedp.Func(func(ctx context.Context, t *chromedp.Target) error {
 		// The session token is store-global; inject it host-only on each surface
 		// (a __Host- cookie can't carry a Domain, and cookies ignore port, so the
 		// scheme+host is enough) so whichever surface a test drives is authenticated.
 		for _, h := range []string{appHost(), authHost(), rootHost()} {
-			if err := network.SetCookie(c.Name, c.Value).
-				WithURL("https://" + h).
-				WithPath("/").
-				WithHTTPOnly(true).
-				WithSecure(true).
-				Do(ctx); err != nil {
+			if _, err := cdp.Call(ctx, t, network.SetCookie, network.SetCookieParams{
+				Name: c.Name, Value: c.Value,
+				URL: "https://" + h, Path: "/",
+				HTTPOnly: new(true), Secure: new(true),
+			}); err != nil {
 				return err
 			}
 		}
 		return nil
 	})
 }
+
+// ---- chromedp adapters --------------------------------------------------
+//
+// chromedp's actions return their values (Text is an Action[string]), and
+// chromedp.Do runs a sequence of actions that return nothing. The tests read
+// values partway through a sequence, inside a named step, so these adapters run
+// a value-returning action as a step and store what it returns.
+
+// action is a step: an action that returns no value.
+type action = chromedp.Action[chromedp.Void]
+
+// into runs a and stores its value in dst.
+func into[T any](a chromedp.Action[T], dst *T) action {
+	return func(ctx context.Context, t *chromedp.Target) (chromedp.Void, error) {
+		v, err := a(ctx, t)
+		if err == nil {
+			*dst = v
+		}
+		return chromedp.Void{}, err
+	}
+}
+
+// evalInto evaluates expr in the page and stores its value in dst.
+func evalInto[T any](expr string, dst *T, opts ...chromedp.EvaluateOption) action {
+	return into(chromedp.Evaluate[T](expr, opts...), dst)
+}
+
+// pollInto waits until expr is truthy and stores its value in dst.
+func pollInto[T any](expr string, dst *T, opts ...chromedp.PollOption) action {
+	return into(chromedp.Poll[T](expr, opts...), dst)
+}
+
+// attributeInto stores the value of the named attribute of the element sel
+// selects in dst, or "" when it has none.
+func attributeInto[S chromedp.Selectable](sel S, name string, dst *string, opts ...chromedp.QueryOption) action {
+	return func(ctx context.Context, t *chromedp.Target) (chromedp.Void, error) {
+		r, err := chromedp.AttributeValue(sel, name, opts...)(ctx, t)
+		if err == nil {
+			*dst = r.Value
+		}
+		return chromedp.Void{}, err
+	}
+}
+
+// call sends one DevTools command as a step, discarding its result. Commands
+// are values in cdproto (page.Enable, network.SetCookie), not actions.
+func call[P, R any](cmd cdp.Command[P, R], params P) action {
+	return chromedp.Func(func(ctx context.Context, t *chromedp.Target) error {
+		_, err := cdp.Call(ctx, t, cmd, params)
+		return err
+	})
+}
+
+// The DevTools domains and commands tests turn on, as steps.
+func networkEnable() action       { return call(network.Enable, network.EnableParams{}) }
+func logEnable() action           { return call(cdplog.Enable, cdp.Empty{}) }
+func pageEnable() action          { return call(page.Enable, page.EnableParams{}) }
+func clearBrowserCookies() action { return call(network.ClearBrowserCookies, cdp.Empty{}) }

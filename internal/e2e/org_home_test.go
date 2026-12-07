@@ -7,8 +7,6 @@ import (
 	"testing"
 	"time"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 
 	"github.com/MeshTender/MeshTender/internal/store"
@@ -37,21 +35,21 @@ func TestE2EOrgHomeLiveNetBanner(t *testing.T) {
 
 	var banner string
 	homeURL := srv.appURL + "/orgs/" + org.Slug
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open the org's Home",
 			chromedp.Navigate(homeURL),
-			chromedp.WaitVisible(`[data-testid="home-live-net"]`, chromedp.ByQuery),
-			chromedp.Text(`[data-testid="home-live-net"]`, &banner, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="home-live-net"]`)),
+			into(chromedp.Text(chromedp.CSS(`[data-testid="home-live-net"]`)), &banner)),
 		step("open the live net's roster",
-			chromedp.Click(`[data-testid="home-live-roster"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="roster-card"]`, chromedp.ByQuery)),
+			chromedp.Click(chromedp.CSS(`[data-testid="home-live-roster"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="roster-card"]`))),
 		step("follow the companion nudge to the Guide",
 			chromedp.Navigate(homeURL),
-			chromedp.Click(`[data-testid="home-companion-nudge-link"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="guide-radio"]`, chromedp.ByQuery)),
+			chromedp.Click(chromedp.CSS(`[data-testid="home-companion-nudge-link"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="guide-radio"]`))),
 	); err != nil {
 		t.Fatalf("browser run against %s: %v", homeURL, err)
 	}

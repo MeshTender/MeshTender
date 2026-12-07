@@ -7,8 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 
 	"github.com/MeshTender/MeshTender/internal/store"
@@ -52,19 +50,19 @@ func TestE2EInviteExpiryBadges(t *testing.T) {
 	var rows, expiredBadges, copyButtons int
 	var showsStaleToken bool
 	var shot []byte
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open Settings › People",
 			chromedp.Navigate(srv.appURL+"/repeaters/"+rep.PublicID+"/settings/people"),
-			chromedp.WaitVisible(`[data-testid="invite-row"]`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="invite-row"]`))),
 		step("read the invite rows",
-			chromedp.Evaluate(`document.querySelectorAll('[data-testid="invite-row"]').length`, &rows),
-			chromedp.Evaluate(`document.querySelectorAll('[data-testid="invite-expired"]').length`, &expiredBadges),
-			chromedp.Evaluate(`document.querySelectorAll('[data-copy-target]').length`, &copyButtons),
-			chromedp.Evaluate(`document.body.innerText.includes(`+jsString(staleToken)+`)`, &showsStaleToken),
-			chromedp.FullScreenshot(&shot, 80)),
+			evalInto(`document.querySelectorAll('[data-testid="invite-row"]').length`, &rows),
+			evalInto(`document.querySelectorAll('[data-testid="invite-expired"]').length`, &expiredBadges),
+			evalInto(`document.querySelectorAll('[data-copy-target]').length`, &copyButtons),
+			evalInto(`document.body.innerText.includes(`+jsString(staleToken)+`)`, &showsStaleToken),
+			into(chromedp.FullScreenshot(80), &shot)),
 	); err != nil {
 		t.Fatalf("people settings: %v", err)
 	}

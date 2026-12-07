@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 )
 
@@ -31,26 +29,26 @@ func TestE2EAccountTimezonePicker(t *testing.T) {
 	url := srv.authURL + "/account"
 	var optgroupCount int
 	var detectedHint string
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open the time zone picker",
 			chromedp.Navigate(url),
 			// buildPicker runs on DOMContentLoaded and fills the select from Intl; the
 			// optgroups only exist once it has run. WaitReady (present in the DOM), not
 			// WaitVisible — options inside a closed <select> have no layout box.
-			chromedp.WaitReady(`#acct_timezone optgroup`, chromedp.ByQuery),
-			chromedp.Evaluate(`document.querySelectorAll('#acct_timezone optgroup').length`, &optgroupCount),
+			chromedp.WaitReady(chromedp.CSS(`#acct_timezone optgroup`)),
+			evalInto(`document.querySelectorAll('#acct_timezone optgroup').length`, &optgroupCount),
 			// On auto-detect, buildPicker fills the detected-zone hint (which lives below
 			// the select/button row — the script finds it within the form).
-			chromedp.Text(`[data-tz-detected]`, &detectedHint, chromedp.ByQuery)),
+			into(chromedp.Text(chromedp.CSS(`[data-tz-detected]`)), &detectedHint)),
 		// Choose a specific zone and save.
 		step("save a time zone",
-			chromedp.SetValue(`#acct_timezone`, "America/New_York", chromedp.ByQuery),
-			chromedp.Click(`[data-testid="preferences-save"]`, chromedp.ByQuery),
+			chromedp.SetValue(chromedp.CSS(`#acct_timezone`), "America/New_York"),
+			chromedp.Click(chromedp.CSS(`[data-testid="preferences-save"]`)),
 			// The save redirects back to /account with a success flash.
-			chromedp.WaitVisible(`.alert-success`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`.alert-success`))),
 	); err != nil {
 		t.Fatalf("browser run against %s: %v", url, err)
 	}

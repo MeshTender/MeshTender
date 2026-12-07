@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 )
 
@@ -47,18 +45,18 @@ func TestE2EPasswordFormsSurviveCSP(t *testing.T) {
 
 	// Sign up with a password: auth host → handoff → app host.
 	var afterSignup string
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		step("open the sign-up page",
 			chromedp.Navigate(srv.authURL+"/signup"),
-			chromedp.WaitVisible(`#password`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`#password`))),
 		step("sign up with a password",
-			chromedp.SendKeys(`#username`, username, chromedp.ByQuery),
-			chromedp.SendKeys(`#password`, password, chromedp.ByQuery),
-			chromedp.Submit(`#password`, chromedp.ByQuery),
+			chromedp.SendKeys(chromedp.CSS(`#username`), username),
+			chromedp.SendKeys(chromedp.CSS(`#password`), password),
+			chromedp.Submit(chromedp.CSS(`#password`)),
 			waitForLocation(srv.appURL),
-			chromedp.Location(&afterSignup)),
+			into(chromedp.Location(), &afterSignup)),
 	); err != nil {
 		t.Fatalf("password sign-up in the browser: %v", err)
 	}
@@ -68,17 +66,17 @@ func TestE2EPasswordFormsSurviveCSP(t *testing.T) {
 
 	// And sign in again from a clean session.
 	var afterLogin string
-	if err := chromedp.Run(bctx,
-		network.ClearBrowserCookies(),
+	if err := chromedp.Do(bctx,
+		clearBrowserCookies(),
 		step("open the sign-in page",
 			chromedp.Navigate(srv.authURL+"/login"),
-			chromedp.WaitVisible(`#password`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`#password`))),
 		step("sign in with the password",
-			chromedp.SendKeys(`#username`, username, chromedp.ByQuery),
-			chromedp.SendKeys(`#password`, password, chromedp.ByQuery),
-			chromedp.Submit(`#password`, chromedp.ByQuery),
+			chromedp.SendKeys(chromedp.CSS(`#username`), username),
+			chromedp.SendKeys(chromedp.CSS(`#password`), password),
+			chromedp.Submit(chromedp.CSS(`#password`)),
 			waitForLocation(srv.appURL),
-			chromedp.Location(&afterLogin)),
+			into(chromedp.Location(), &afterLogin)),
 	); err != nil {
 		t.Fatalf("password sign-in in the browser: %v", err)
 	}
@@ -107,20 +105,20 @@ func TestE2ELogoutFormNavigatesCrossHost(t *testing.T) {
 	defer cancel()
 
 	var landed string
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		// The form lives in the user-menu dropdown: in the DOM but not laid out until
 		// the menu opens, so wait for readiness rather than visibility.
 		step("open a signed-in page",
 			chromedp.Navigate(srv.appURL+"/nodes"),
-			chromedp.WaitReady(`[data-testid="logout-form"]`, chromedp.ByQuery)),
+			chromedp.WaitReady(chromedp.CSS(`[data-testid="logout-form"]`))),
 		// Sign-out lands on the public root host.
 		step("submit the sign-out form",
-			chromedp.Evaluate(`document.querySelector('[data-testid="logout-form"]').submit()`, nil),
+			chromedp.Evaluate[chromedp.Void](`document.querySelector('[data-testid="logout-form"]').submit()`),
 			waitForLocation(srv.rootURL),
-			chromedp.Location(&landed)),
+			into(chromedp.Location(), &landed)),
 	); err != nil {
 		t.Fatalf("submit the sign-out form: %v", err)
 	}

@@ -5,9 +5,6 @@ package e2e
 import (
 	"testing"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
-	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/chromedp"
 )
 
@@ -37,26 +34,26 @@ func TestE2ETransferOwnership(t *testing.T) {
 
 	bctx, cancel, watch := startBrowser(t)
 	defer cancel()
-	acceptDialogs(bctx)
+	acceptDialogs(t, bctx)
 
 	shareURL := srv.appURL + "/repeaters/" + rep.PublicID + "/settings/ownership"
 	repeaterURL := srv.appURL + "/repeaters/" + rep.PublicID
 	var flash string
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
-		page.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
+		pageEnable(),
 		setSessionCookie(cookie),
 		// The handover has to be reachable from where stewards are managed: the
 		// link opens the transfer page with the picker.
 		step("open the transfer page",
 			chromedp.Navigate(shareURL),
-			chromedp.Click(`[data-testid="transfer-ownership"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="steward-choice"]`, chromedp.ByQuery)),
+			chromedp.Click(chromedp.CSS(`[data-testid="transfer-ownership"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="steward-choice"]`))),
 		step("confirm the transfer",
-			chromedp.Click(`[data-testid="confirm-transfer"]`, chromedp.ByQuery),
+			chromedp.Click(chromedp.CSS(`[data-testid="confirm-transfer"]`)),
 			waitForLocation(repeaterURL),
-			chromedp.Text(`.alert-success`, &flash, chromedp.ByQuery)),
+			into(chromedp.Text(chromedp.CSS(`.alert-success`)), &flash)),
 	); err != nil {
 		t.Fatalf("browser run against %s: %v", shareURL, err)
 	}

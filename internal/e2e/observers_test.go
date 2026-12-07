@@ -7,8 +7,6 @@ import (
 	"testing"
 	"time"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 
 	"github.com/MeshTender/MeshTender/internal/observe"
@@ -41,32 +39,32 @@ func TestE2EObserverApproval(t *testing.T) {
 
 	mqtt := srv.appURL + "/orgs/" + org.Slug + "/settings/mqtt"
 	var approvedList, unapprovedCount, unapprovedList, location, afterList, afterCount string
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open Settings › MQTT",
 			chromedp.Navigate(mqtt),
-			chromedp.WaitVisible(`[data-testid="observer-list"]`, chromedp.ByQuery),
-			chromedp.Text(`[data-testid="observer-list"]`, &approvedList, chromedp.ByQuery),
-			chromedp.Text(`[data-testid="observer-count-unapproved"]`, &unapprovedCount, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="observer-list"]`)),
+			into(chromedp.Text(chromedp.CSS(`[data-testid="observer-list"]`)), &approvedList),
+			into(chromedp.Text(chromedp.CSS(`[data-testid="observer-count-unapproved"]`)), &unapprovedCount)),
 		step("show the unapproved observers",
-			chromedp.Click(`[data-testid="observer-filter-unapproved"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="observer-unapproved"]`, chromedp.ByQuery),
-			chromedp.Text(`[data-testid="observer-list"]`, &unapprovedList, chromedp.ByQuery)),
+			chromedp.Click(chromedp.CSS(`[data-testid="observer-filter-unapproved"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="observer-unapproved"]`)),
+			into(chromedp.Text(chromedp.CSS(`[data-testid="observer-list"]`)), &unapprovedList)),
 		step("open the approve form",
-			chromedp.Click(`[data-testid="observer-approve"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="observer-approve-form"]`, chromedp.ByQuery)),
+			chromedp.Click(chromedp.CSS(`[data-testid="observer-approve"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="observer-approve-form"]`))),
 		step("approve the observer",
-			chromedp.SetValue(`#observer-name`, "Pickle's roof", chromedp.ByQuery),
-			chromedp.Click(`[data-testid="observer-approve-submit"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="observer-list-empty"]`, chromedp.ByQuery),
-			chromedp.Location(&location)),
+			chromedp.SetValue(chromedp.CSS(`#observer-name`), "Pickle's roof"),
+			chromedp.Click(chromedp.CSS(`[data-testid="observer-approve-submit"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="observer-list-empty"]`)),
+			into(chromedp.Location(), &location)),
 		step("see it among the approved",
 			chromedp.Navigate(mqtt),
-			chromedp.WaitVisible(`[data-testid="observer-list"]`, chromedp.ByQuery),
-			chromedp.Text(`[data-testid="observer-list"]`, &afterList, chromedp.ByQuery),
-			chromedp.Text(`[data-testid="observer-count-approved"]`, &afterCount, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="observer-list"]`)),
+			into(chromedp.Text(chromedp.CSS(`[data-testid="observer-list"]`)), &afterList),
+			into(chromedp.Text(chromedp.CSS(`[data-testid="observer-count-approved"]`)), &afterCount)),
 	); err != nil {
 		t.Fatalf("approve observer: %v", err)
 	}

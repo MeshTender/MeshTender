@@ -7,8 +7,6 @@ import (
 	"testing"
 	"time"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 )
 
@@ -40,14 +38,14 @@ func TestE2EMaintenanceShowsCurrentAuthorName(t *testing.T) {
 
 	url := srv.appURL + "/repeaters/" + rep.PublicID + "/maintenance"
 	var authorText string
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open the maintenance history",
 			chromedp.Navigate(url),
-			chromedp.WaitVisible(`.maint-author`, chromedp.ByQuery),
-			chromedp.Text(`.maint-author`, &authorText, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`.maint-author`)),
+			into(chromedp.Text(chromedp.CSS(`.maint-author`)), &authorText)),
 	); err != nil {
 		t.Fatalf("browser run against %s: %v", url, err)
 	}

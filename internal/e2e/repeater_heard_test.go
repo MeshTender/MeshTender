@@ -7,8 +7,6 @@ import (
 	"testing"
 	"time"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 
 	"github.com/MeshTender/MeshTender/internal/store"
@@ -42,25 +40,25 @@ func TestE2ERepeaterHeardDetails(t *testing.T) {
 
 	page := srv.appURL + "/repeaters/" + rep.PublicID
 	var vintage, tip, flash string
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open the repeater's Overview",
 			chromedp.Navigate(page),
-			chromedp.WaitVisible(`[data-testid="repeater-details"]`, chromedp.ByQuery),
-			chromedp.Text(`[data-testid="flood-vintage"]`, &vintage, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="repeater-details"]`)),
+			into(chromedp.Text(chromedp.CSS(`[data-testid="flood-vintage"]`)), &vintage)),
 		// Hovering the location warning shows the advertised location.
 		step("hover the location warning",
-			chromedp.ScrollIntoView(`[data-testid="heard-location-differs"]`, chromedp.ByQuery),
-			chromedp.Focus(`[data-testid="heard-location-differs"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`.tooltip`, chromedp.ByQuery),
-			chromedp.Text(`.tooltip`, &tip, chromedp.ByQuery)),
+			chromedp.ScrollIntoView(chromedp.CSS(`[data-testid="heard-location-differs"]`)),
+			chromedp.Focus(chromedp.CSS(`[data-testid="heard-location-differs"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`.tooltip`)),
+			into(chromedp.Text(chromedp.CSS(`.tooltip`)), &tip)),
 		step("adopt the advertised location in Settings",
 			chromedp.Navigate(page+"/settings"),
-			chromedp.Click(`[data-testid="adopt-location"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="flash-ok"]`, chromedp.ByQuery),
-			chromedp.Text(`[data-testid="flash-ok"]`, &flash, chromedp.ByQuery)),
+			chromedp.Click(chromedp.CSS(`[data-testid="adopt-location"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="flash-ok"]`)),
+			into(chromedp.Text(chromedp.CSS(`[data-testid="flash-ok"]`)), &flash)),
 	); err != nil {
 		t.Fatalf("browser run against %s: %v", page, err)
 	}
@@ -74,11 +72,11 @@ func TestE2ERepeaterHeardDetails(t *testing.T) {
 		t.Errorf("flash = %q", flash)
 	}
 	var differs bool
-	if err := chromedp.Run(bctx,
+	if err := chromedp.Do(bctx,
 		step("reopen the Overview",
 			chromedp.Navigate(page),
-			chromedp.WaitVisible(`[data-testid="repeater-details"]`, chromedp.ByQuery),
-			chromedp.Evaluate(`!!document.querySelector('[data-testid="heard-location-differs"]')`, &differs)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="repeater-details"]`)),
+			evalInto(`!!document.querySelector('[data-testid="heard-location-differs"]')`, &differs)),
 	); err != nil {
 		t.Fatal(err)
 	}

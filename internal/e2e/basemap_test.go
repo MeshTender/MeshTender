@@ -5,8 +5,6 @@ package e2e
 import (
 	"testing"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 )
 
@@ -37,9 +35,9 @@ func TestE2EBasemapToggleKeepsOverlays(t *testing.T) {
 	var styleBefore, styleAfter, remembered string
 	pageURL := srv.appURL + "/repeaters/" + rep.PublicID
 
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		// Slow on purpose: a map waits on CARTO's style and software WebGL.
 		stepWithin("load the map", mapLoadTimeout,
@@ -52,16 +50,16 @@ func TestE2EBasemapToggleKeepsOverlays(t *testing.T) {
 		// Press Light, then wait for the new style to finish loading *and* the
 		// overlays to be put back on it. Slow on purpose, like the first load.
 		stepWithin("switch to the light basemap", mapLoadTimeout,
-			chromedp.Click(`.mesh-basemap-ctrl button[data-basemap="light"]`, chromedp.ByQuery),
-			chromedp.Poll(`(function () {
+			chromedp.Click(chromedp.CSS(`.mesh-basemap-ctrl button[data-basemap="light"]`)),
+			chromedp.Poll[chromedp.Void](`(function () {
 				var m = window.MESHTENDER_MAPS["map"].map;
 				return m.isStyleLoaded() && m.getStyle().name !== `+"`"+`Dark Matter`+"`"+` && !!m.getLayer("points");
-			})()`, nil, chromedp.WithPollingTimeout(mapLoadTimeout))),
+			})()`, chromedp.WithPollingTimeout(mapLoadTimeout))),
 
 		step("read the light basemap",
 			mapEval("map", countIn("points"), &after),
 			mapEval("map", `return map.getStyle().name;`, &styleAfter),
-			chromedp.Evaluate(`localStorage.getItem("mt_map_base")`, &remembered)),
+			evalInto(`localStorage.getItem("mt_map_base")`, &remembered)),
 	); err != nil {
 		t.Fatalf("browser run against %s: %v", pageURL, err)
 	}

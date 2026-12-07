@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 )
 
@@ -27,23 +25,23 @@ func TestE2EOrgSummary(t *testing.T) {
 
 	const summary = "Weekly check-in net; new members welcome."
 	var before, typed, hero string
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open Settings › Profile",
 			chromedp.Navigate(srv.appURL+"/orgs/"+org.Slug+"/settings"),
-			chromedp.WaitVisible(`#org_summary`, chromedp.ByQuery),
-			chromedp.Text(`[data-testid="org-summary-count"]`, &before, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`#org_summary`)),
+			into(chromedp.Text(chromedp.CSS(`[data-testid="org-summary-count"]`)), &before)),
 		step("type a summary",
-			chromedp.SendKeys(`#org_summary`, summary, chromedp.ByQuery),
-			chromedp.Text(`[data-testid="org-summary-count"]`, &typed, chromedp.ByQuery)),
+			chromedp.SendKeys(chromedp.CSS(`#org_summary`), summary),
+			into(chromedp.Text(chromedp.CSS(`[data-testid="org-summary-count"]`)), &typed)),
 		step("save it",
-			reloadedBy(chromedp.Click(`[data-testid="save-profile-settings"]`, chromedp.ByQuery))),
+			reloadedBy(chromedp.Click(chromedp.CSS(`[data-testid="save-profile-settings"]`)))),
 		step("see it head the public page",
 			chromedp.Navigate(srv.rootURL+"/orgs/"+org.Slug),
-			chromedp.WaitVisible(`[data-testid="public-summary"]`, chromedp.ByQuery),
-			chromedp.Text(`[data-testid="public-summary"]`, &hero, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="public-summary"]`)),
+			into(chromedp.Text(chromedp.CSS(`[data-testid="public-summary"]`)), &hero)),
 	); err != nil {
 		t.Fatalf("browser run: %v", err)
 	}

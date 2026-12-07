@@ -5,22 +5,20 @@ package e2e
 import (
 	"testing"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 )
 
 // pickPreset selects a preset in the radio picker the way a user does: set the
 // value and fire change (SetValue alone fires nothing).
-func pickPreset(id string) chromedp.Action {
-	return chromedp.Evaluate(`(() => { const s = document.getElementById("radio-preset");
-		s.value = "`+id+`"; s.dispatchEvent(new Event("change", {bubbles: true})); })()`, nil)
+func pickPreset(id string) action {
+	return chromedp.Evaluate[chromedp.Void](`(() => { const s = document.getElementById("radio-preset");
+		s.value = "` + id + `"; s.dispatchEvent(new Event("change", {bubbles: true})); })()`)
 }
 
 // editRadioField types a new value into one radio field, firing input.
-func editRadioField(id, value string) chromedp.Action {
-	return chromedp.Evaluate(`(() => { const f = document.getElementById("`+id+`");
-		f.value = "`+value+`"; f.dispatchEvent(new Event("input", {bubbles: true})); })()`, nil)
+func editRadioField(id, value string) action {
+	return chromedp.Evaluate[chromedp.Void](`(() => { const f = document.getElementById("` + id + `");
+		f.value = "` + value + `"; f.dispatchEvent(new Event("input", {bubbles: true})); })()`)
 }
 
 // radioState reads the picker and the four fields as "preset freq bw sf cr".
@@ -44,27 +42,27 @@ func TestE2EOrgRadioSettings(t *testing.T) {
 	defer cancel()
 
 	var afterPreset, afterEdit, saved, pathHash string
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open the org's radio settings",
 			chromedp.Navigate(srv.appURL+"/orgs/"+org.Slug+"/settings/radio"),
-			chromedp.WaitVisible(`#radio-preset`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`#radio-preset`))),
 		step("pick a preset",
 			pickPreset("ch"),
-			chromedp.Evaluate(radioState, &afterPreset)),
+			evalInto(radioState, &afterPreset)),
 		step("edit a radio field",
 			editRadioField("radio_sf", "9"),
-			chromedp.Evaluate(radioState, &afterEdit)),
+			evalInto(radioState, &afterEdit)),
 		step("save the radio",
-			chromedp.Click(`[data-testid="save-radio"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="flash-ok"]`, chromedp.ByQuery),
-			chromedp.Evaluate(radioState, &saved)),
+			chromedp.Click(chromedp.CSS(`[data-testid="save-radio"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="flash-ok"]`)),
+			evalInto(radioState, &saved)),
 		step("save a path hash size",
-			chromedp.SetValue(`#path_hash_mode`, "1", chromedp.ByQuery),
-			reloadedBy(chromedp.Click(`[data-testid="save-path-hash"]`, chromedp.ByQuery)),
-			chromedp.Value(`#path_hash_mode`, &pathHash, chromedp.ByQuery)),
+			chromedp.SetValue(chromedp.CSS(`#path_hash_mode`), "1"),
+			reloadedBy(chromedp.Click(chromedp.CSS(`[data-testid="save-path-hash"]`))),
+			into(chromedp.Value(chromedp.CSS(`#path_hash_mode`)), &pathHash)),
 	); err != nil {
 		t.Fatalf("set org radio: %v", err)
 	}
@@ -82,13 +80,13 @@ func TestE2EOrgRadioSettings(t *testing.T) {
 	}
 
 	var addForm string
-	if err := chromedp.Run(bctx,
+	if err := chromedp.Do(bctx,
 		step("open the add-repeater details",
 			chromedp.Navigate(srv.appURL+"/repeaters/add?step=details&method=kiss"),
-			chromedp.WaitVisible(`#radio-preset`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`#radio-preset`))),
 		step("pick a preset",
 			pickPreset("nz"),
-			chromedp.Evaluate(radioState, &addForm)),
+			evalInto(radioState, &addForm)),
 	); err != nil {
 		t.Fatalf("add-repeater preset: %v", err)
 	}

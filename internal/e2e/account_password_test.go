@@ -27,11 +27,11 @@ func TestE2ERemovePasswordNeedsPasskeyCeremony(t *testing.T) {
 	if err := virtualAuthenticator(ctx); err != nil {
 		t.Fatalf("set up virtual authenticator: %v", err)
 	}
-	acceptDialogs(ctx)
+	acceptDialogs(t, ctx)
 
 	// Register a passkey: without one, removal is refused before it ever reaches
 	// the assertion check.
-	if err := chromedp.Run(ctx,
+	if err := chromedp.Do(ctx,
 		setSessionCookie(cookie),
 		step("add a passkey", addPasskeyOnAccountPage(e.authURL)),
 	); err != nil {
@@ -40,13 +40,13 @@ func TestE2ERemovePasswordNeedsPasskeyCeremony(t *testing.T) {
 
 	// Verify with the passkey; the button submits the remove form once the
 	// assertion stamps the session.
-	if err := chromedp.Run(ctx,
+	if err := chromedp.Do(ctx,
 		step("open the password row",
 			chromedp.Navigate(e.authURL+"/account"),
 			expandSection("manage-password", "#new_pw")),
 		step("remove the password, verifying with the passkey",
-			chromedp.Click(`[data-testid="remove-password"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`.alert-success`, chromedp.ByQuery)),
+			chromedp.Click(chromedp.CSS(`[data-testid="remove-password"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`.alert-success`))),
 	); err != nil {
 		t.Fatalf("remove password: %v", err)
 	}

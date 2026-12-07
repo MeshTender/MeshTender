@@ -6,8 +6,6 @@ import (
 	"encoding/json"
 	"testing"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 )
 
@@ -52,17 +50,17 @@ func readSignupState(t *testing.T, srv *e2eServer, withAuth bool) signupState {
 	})()`
 
 	var raw string
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		step("open the sign-up page",
 			chromedp.Navigate(srv.authURL+"/signup"),
-			chromedp.WaitVisible(`#signup-form`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`#signup-form`))),
 		// The adaptation awaits the browser's answer about passkeys; the form says
 		// when it has decided (data-emphasis, set by webauthn.js).
 		step("read how the form adapted",
-			chromedp.WaitReady(`#signup-form[data-emphasis]`, chromedp.ByQuery),
-			chromedp.Evaluate(probe, &raw)),
+			chromedp.WaitReady(chromedp.CSS(`#signup-form[data-emphasis]`)),
+			evalInto(probe, &raw)),
 	); err != nil {
 		t.Fatalf("read signup state: %v", err)
 	}
@@ -115,17 +113,17 @@ func TestE2ESignupTogglerRevealsPassword(t *testing.T) {
 	}
 
 	var visible, disabled bool
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		step("open the sign-up page",
 			chromedp.Navigate(srv.authURL+"/signup"),
-			chromedp.WaitVisible(`#use-password`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`#use-password`))),
 		step("choose a password instead",
-			chromedp.Click(`#use-password`, chromedp.ByQuery),
-			chromedp.WaitVisible(`#password`, chromedp.ByQuery),
-			chromedp.Evaluate(`!document.getElementById("password-section").classList.contains("d-none")`, &visible),
-			chromedp.Evaluate(`document.getElementById("password").disabled`, &disabled)),
+			chromedp.Click(chromedp.CSS(`#use-password`)),
+			chromedp.WaitVisible(chromedp.CSS(`#password`)),
+			evalInto(`!document.getElementById("password-section").classList.contains("d-none")`, &visible),
+			evalInto(`document.getElementById("password").disabled`, &disabled)),
 	); err != nil {
 		t.Fatalf("toggle password: %v", err)
 	}
@@ -157,17 +155,17 @@ func TestE2ESignupEnterStartsPasskeyWhenCollapsed(t *testing.T) {
 	}
 
 	const username = "e2eenterkey"
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		// Wait for the toggle: its presence means the collapse has been applied, so
 		// Enter is being pressed in exactly the state under test.
 		step("open the sign-up page",
 			chromedp.Navigate(srv.authURL+"/signup"),
-			chromedp.WaitVisible(`#use-password`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`#use-password`))),
 		step("type a username and press Enter",
-			chromedp.SendKeys(`#username`, username, chromedp.ByQuery),
-			chromedp.SendKeys(`#username`, "\r", chromedp.ByQuery)),
+			chromedp.SendKeys(chromedp.CSS(`#username`), username),
+			chromedp.SendKeys(chromedp.CSS(`#username`), "\r")),
 	); err != nil {
 		t.Fatalf("submit via Enter: %v", err)
 	}
@@ -178,8 +176,8 @@ func TestE2ESignupEnterStartsPasskeyWhenCollapsed(t *testing.T) {
 	// does nothing.
 	if u := waitForUser(t, srv, username); u == nil {
 		var status string
-		_ = chromedp.Run(bctx, step("read the passkey status",
-			chromedp.Text("#passkey-status", &status, chromedp.ByID, chromedp.AtLeast(0))))
+		_ = chromedp.Do(bctx, step("read the passkey status",
+			into(chromedp.Text(chromedp.ID("#passkey-status"), chromedp.AtLeast(0)), &status)))
 		t.Fatalf("Enter in the username field didn't start the passkey ceremony while the "+
 			"password half was collapsed; page status = %q", status)
 	}

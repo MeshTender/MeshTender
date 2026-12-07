@@ -5,8 +5,6 @@ package e2e
 import (
 	"testing"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 )
 
@@ -37,16 +35,16 @@ func TestFooterSourceLinkOnEverySurface(t *testing.T) {
 			defer cancel()
 
 			var href, text string
-			if err := chromedp.Run(bctx,
-				network.Enable(),
-				cdplog.Enable(),
+			if err := chromedp.Do(bctx,
+				networkEnable(),
+				logEnable(),
 				step("open the "+tc.name+" page and read its footer",
 					chromedp.Navigate(tc.url),
 					// Waiting on visibility is the point: it fails if a layout renders the
 					// footer off-page or collapsed rather than merely including the markup.
-					chromedp.WaitVisible(`footer a[href*="github.com"]`, chromedp.ByQuery),
-					chromedp.AttributeValue(`footer a[href*="github.com"]`, "href", &href, nil, chromedp.ByQuery),
-					chromedp.Text(`footer a[href*="github.com"]`, &text, chromedp.ByQuery)),
+					chromedp.WaitVisible(chromedp.CSS(`footer a[href*="github.com"]`)),
+					attributeInto(chromedp.CSS(`footer a[href*="github.com"]`), "href", &href),
+					into(chromedp.Text(chromedp.CSS(`footer a[href*="github.com"]`)), &text)),
 			); err != nil {
 				t.Fatalf("%s: %v", tc.url, err)
 			}

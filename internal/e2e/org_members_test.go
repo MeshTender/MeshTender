@@ -44,26 +44,26 @@ func TestE2EOrgMembersFilter(t *testing.T) {
 	const firstRow = `document.querySelector('[data-filter-item]').dataset.name`
 	var all, admins, searched int
 	var servedFirst, heardFirst string
-	if err := chromedp.Run(bctx,
+	if err := chromedp.Do(bctx,
 		setSessionCookie(cookie),
 		step("open the members list",
 			chromedp.Navigate(srv.appURL+"/orgs/"+org.Slug+"/members"),
-			chromedp.WaitVisible(`[data-testid="member-role-filter"]`, chromedp.ByQuery),
-			chromedp.Evaluate(visible, &all),
-			chromedp.Evaluate(firstRow, &servedFirst)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="member-role-filter"]`)),
+			evalInto(visible, &all),
+			evalInto(firstRow, &servedFirst)),
 		step("sort by last heard",
-			chromedp.SetValue(`[data-testid="member-sort"]`, "heard:desc", chromedp.ByQuery),
-			chromedp.Evaluate(`document.querySelector('[data-testid="member-sort"]').dispatchEvent(new Event("change"))`, nil),
-			chromedp.Evaluate(firstRow, &heardFirst)),
+			chromedp.SetValue(chromedp.CSS(`[data-testid="member-sort"]`), "heard:desc"),
+			chromedp.Evaluate[chromedp.Void](`document.querySelector('[data-testid="member-sort"]').dispatchEvent(new Event("change"))`),
+			evalInto(firstRow, &heardFirst)),
 		step("filter to admins",
-			chromedp.SetValue(`[data-testid="member-role-filter"]`, "admin", chromedp.ByQuery),
-			chromedp.Evaluate(`document.querySelector('[data-testid="member-role-filter"]').dispatchEvent(new Event("change"))`, nil),
-			chromedp.Evaluate(visible, &admins)),
+			chromedp.SetValue(chromedp.CSS(`[data-testid="member-role-filter"]`), "admin"),
+			chromedp.Evaluate[chromedp.Void](`document.querySelector('[data-testid="member-role-filter"]').dispatchEvent(new Event("change"))`),
+			evalInto(visible, &admins)),
 		step("search by name",
-			chromedp.SetValue(`[data-testid="member-role-filter"]`, "", chromedp.ByQuery),
-			chromedp.Evaluate(`document.querySelector('[data-testid="member-role-filter"]').dispatchEvent(new Event("change"))`, nil),
-			chromedp.SendKeys(`#member-search`, "rita", chromedp.ByQuery),
-			chromedp.Evaluate(visible, &searched)),
+			chromedp.SetValue(chromedp.CSS(`[data-testid="member-role-filter"]`), ""),
+			chromedp.Evaluate[chromedp.Void](`document.querySelector('[data-testid="member-role-filter"]').dispatchEvent(new Event("change"))`),
+			chromedp.SendKeys(chromedp.CSS(`#member-search`), "rita"),
+			evalInto(visible, &searched)),
 	); err != nil {
 		t.Fatalf("browser run: %v", err)
 	}
@@ -92,14 +92,14 @@ func TestE2EManageMembersInSettings(t *testing.T) {
 
 	bctx, cancel, watch := startBrowser(t)
 	defer cancel()
-	if err := chromedp.Run(bctx,
+	if err := chromedp.Do(bctx,
 		setSessionCookie(cookie),
 		step("open Settings › Members",
 			chromedp.Navigate(srv.appURL+"/orgs/"+org.Slug+"/settings/members"),
-			chromedp.WaitVisible(`[data-testid="member-promote"]`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="member-promote"]`))),
 		step("make the member an admin",
-			reloadedBy(chromedp.Click(`[data-testid="member-promote"]`, chromedp.ByQuery)),
-			chromedp.WaitVisible(`[data-testid="member-demote"]`, chromedp.ByQuery)),
+			reloadedBy(chromedp.Click(chromedp.CSS(`[data-testid="member-promote"]`))),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="member-demote"]`))),
 	); err != nil {
 		t.Fatalf("browser run: %v", err)
 	}

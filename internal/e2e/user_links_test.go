@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 )
 
@@ -36,25 +34,25 @@ func TestE2EUserLinksClientValidation(t *testing.T) {
 	submit := `form[data-link-editor] button[type="submit"]`
 
 	var inlineErr, afterBlockURL string
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open the account page",
 			chromedp.Navigate(accountURL),
-			chromedp.WaitVisible(`form[data-link-editor]`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`form[data-link-editor]`))),
 		step("add a link row",
-			chromedp.Click(`[data-link-add]`, chromedp.ByQuery),
-			chromedp.WaitVisible(sel, chromedp.ByQuery)),
+			chromedp.Click(chromedp.CSS(`[data-link-add]`)),
+			chromedp.WaitVisible(chromedp.CSS(sel))),
 		step("submit an invalid email",
-			chromedp.SetValue(sel, "email", chromedp.ByQuery),
-			chromedp.SetValue(urlInput, "notanemail", chromedp.ByQuery),
-			chromedp.Click(submit, chromedp.ByQuery)),
+			chromedp.SetValue(chromedp.CSS(sel), "email"),
+			chromedp.SetValue(chromedp.CSS(urlInput), "notanemail"),
+			chromedp.Click(chromedp.CSS(submit))),
 		// The blocked submit reveals an inline error on the row rather than reloading.
 		step("see the inline error",
-			chromedp.WaitVisible(`[data-link-rows] .link-row .link-error`, chromedp.ByQuery),
-			chromedp.Text(`[data-link-rows] .link-row .link-error`, &inlineErr, chromedp.ByQuery),
-			chromedp.Location(&afterBlockURL)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-link-rows] .link-row .link-error`)),
+			into(chromedp.Text(chromedp.CSS(`[data-link-rows] .link-row .link-error`)), &inlineErr),
+			into(chromedp.Location(), &afterBlockURL)),
 	); err != nil {
 		t.Fatalf("phase 1 (invalid row) against %s: %v", accountURL, err)
 	}
@@ -67,13 +65,13 @@ func TestE2EUserLinksClientValidation(t *testing.T) {
 
 	// Phase 2: fix the row to a bare-domain URL. The client must NOT block it, the
 	// form submits, and the server stores it normalized to https://.
-	if err := chromedp.Run(bctx,
+	if err := chromedp.Do(bctx,
 		// A successful save redirects back with the success flash.
 		step("save a bare-domain website",
-			chromedp.SetValue(sel, "website", chromedp.ByQuery),
-			chromedp.SetValue(urlInput, "example.com", chromedp.ByQuery),
-			chromedp.Click(submit, chromedp.ByQuery),
-			chromedp.WaitVisible(`.alert-success`, chromedp.ByQuery)),
+			chromedp.SetValue(chromedp.CSS(sel), "website"),
+			chromedp.SetValue(chromedp.CSS(urlInput), "example.com"),
+			chromedp.Click(chromedp.CSS(submit)),
+			chromedp.WaitVisible(chromedp.CSS(`.alert-success`))),
 	); err != nil {
 		t.Fatalf("phase 2 (valid bare domain) against %s: %v", accountURL, err)
 	}
@@ -89,17 +87,17 @@ func TestE2EUserLinksClientValidation(t *testing.T) {
 	// Phase 3: add a GitHub row and type a bare "@handle" — the redesign accepts it
 	// and the server canonicalises to the profile URL. Reload first to a clean page
 	// so the success banner we wait on is this save's, not phase 2's leftover.
-	if err := chromedp.Run(bctx,
+	if err := chromedp.Do(bctx,
 		step("reopen the account page",
 			chromedp.Navigate(accountURL),
-			chromedp.WaitVisible(`form[data-link-editor]`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`form[data-link-editor]`))),
 		// The new row is the last one; target its controls.
 		step("save a GitHub @handle",
-			chromedp.Click(`[data-link-add]`, chromedp.ByQuery),
-			chromedp.SetValue(`[data-link-rows] .link-row:last-child .link-platform`, "github", chromedp.ByQuery),
-			chromedp.SetValue(`[data-link-rows] .link-row:last-child .link-value`, "@octocat", chromedp.ByQuery),
-			chromedp.Click(submit, chromedp.ByQuery),
-			chromedp.WaitVisible(`.alert-success`, chromedp.ByQuery)),
+			chromedp.Click(chromedp.CSS(`[data-link-add]`)),
+			chromedp.SetValue(chromedp.CSS(`[data-link-rows] .link-row:last-child .link-platform`), "github"),
+			chromedp.SetValue(chromedp.CSS(`[data-link-rows] .link-row:last-child .link-value`), "@octocat"),
+			chromedp.Click(chromedp.CSS(submit)),
+			chromedp.WaitVisible(chromedp.CSS(`.alert-success`))),
 	); err != nil {
 		t.Fatalf("phase 3 (github handle) against %s: %v", accountURL, err)
 	}

@@ -47,21 +47,21 @@ func TestAccountRecoveryCeremony(t *testing.T) {
 	}
 
 	var body string
-	if err := chromedp.Run(ctx,
+	if err := chromedp.Do(ctx,
 		step("open the recovery link",
 			chromedp.Navigate(e.authURL+"/recover/"+tok),
 			chromedp.WaitVisible(`[data-testid="recover-username"]`)),
 		step("create a new passkey",
-			chromedp.Click("#recover-passkey-btn", chromedp.ByID),
+			chromedp.Click(chromedp.ID("#recover-passkey-btn")),
 			waitForLocation(e.authURL+"/account?pk=")),
 		step("read the account page",
-			chromedp.Text("body", &body, chromedp.ByQuery)),
+			into(chromedp.Text(chromedp.CSS("body")), &body)),
 	); err != nil {
 		var status, loc string
-		_ = chromedp.Run(ctx, step("debug location", chromedp.Location(&loc)))
+		_ = chromedp.Do(ctx, step("debug location", into(chromedp.Location(), &loc)))
 		t.Logf("location: %s", loc)
-		_ = chromedp.Run(ctx, step("read the passkey status",
-			chromedp.Text("#passkey-status", &status, chromedp.ByID, chromedp.AtLeast(0))))
+		_ = chromedp.Do(ctx, step("read the passkey status",
+			into(chromedp.Text(chromedp.ID("#passkey-status"), chromedp.AtLeast(0)), &status)))
 		t.Fatalf("recovery ceremony: %v (page status %q)", err, status)
 	}
 
@@ -94,7 +94,7 @@ func TestAccountRecoveryCeremony(t *testing.T) {
 
 	// The link is single-use: opening it again explains that instead of offering
 	// another passkey.
-	if err := chromedp.Run(ctx, step("reopen the used link",
+	if err := chromedp.Do(ctx, step("reopen the used link",
 		chromedp.Navigate(e.authURL+"/recover/"+tok),
 		chromedp.WaitVisible(`[data-testid="recover-invalid"]`))); err != nil {
 		t.Fatalf("reopen: %v", err)
@@ -123,22 +123,22 @@ func TestAdminIssuesRecoveryLink(t *testing.T) {
 
 	const addr = "needshelp@example.test"
 	var shown string
-	if err := chromedp.Run(ctx,
+	if err := chromedp.Do(ctx,
 		setSessionCookie(cookie),
 		step("find the account",
 			chromedp.Navigate(e.appURL+"/admin/users?q=needshelp"),
-			chromedp.WaitVisible(`[data-testid="user-row"]`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="user-row"]`))),
 		step("open its actions",
-			chromedp.Click(`[data-testid="user-actions"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="user-recovery"]`, chromedp.ByQuery)),
+			chromedp.Click(chromedp.CSS(`[data-testid="user-actions"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="user-recovery"]`))),
 		step("open account recovery",
-			chromedp.Click(`[data-testid="user-recovery"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`#user-modal-content [data-testid="recovery-email"]`, chromedp.ByQuery)),
+			chromedp.Click(chromedp.CSS(`[data-testid="user-recovery"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`#user-modal-content [data-testid="recovery-email"]`))),
 		step("send a recovery link",
-			chromedp.SendKeys(`[data-testid="recovery-email"]`, addr, chromedp.ByQuery),
-			chromedp.Click(`[data-testid="recovery-submit"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="recovery-mailed"]`, chromedp.ByQuery),
-			chromedp.Value(`[data-testid="recovery-link"]`, &shown, chromedp.ByQuery)),
+			chromedp.SendKeys(chromedp.CSS(`[data-testid="recovery-email"]`), addr),
+			chromedp.Click(chromedp.CSS(`[data-testid="recovery-submit"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="recovery-mailed"]`)),
+			into(chromedp.Value(chromedp.CSS(`[data-testid="recovery-link"]`)), &shown)),
 	); err != nil {
 		t.Fatalf("issue recovery link: %v", err)
 	}
@@ -149,9 +149,9 @@ func TestAdminIssuesRecoveryLink(t *testing.T) {
 	}
 
 	var who string
-	if err := chromedp.Run(ctx, step("open the mailed link",
+	if err := chromedp.Do(ctx, step("open the mailed link",
 		chromedp.Navigate(e.authURL+mailed),
-		chromedp.Text(`[data-testid="recover-username"]`, &who, chromedp.ByQuery))); err != nil {
+		into(chromedp.Text(chromedp.CSS(`[data-testid="recover-username"]`)), &who))); err != nil {
 		t.Fatalf("open link: %v", err)
 	}
 	if who != "@needshelp" {

@@ -7,8 +7,6 @@ import (
 	"testing"
 	"time"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 )
 
@@ -45,15 +43,15 @@ func TestE2ETimestampLocalizesToUserZone(t *testing.T) {
 		Tz       string `json:"tz"`
 	}
 	url := srv.appURL + "/repeaters/" + rep.PublicID
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open the repeater page",
 			chromedp.Navigate(url),
-			chromedp.WaitReady(`time[data-fmt="date"]`, chromedp.ByQuery)),
+			chromedp.WaitReady(chromedp.CSS(`time[data-fmt="date"]`))),
 		step("read the localized date",
-			chromedp.Evaluate(`(function () {
+			evalInto(`(function () {
 				var el = document.querySelector('time[data-fmt="date"]');
 				var dt = el.getAttribute('datetime');
 				var expected = new Intl.DateTimeFormat(undefined, {
@@ -107,15 +105,15 @@ func TestE2ERelativeTimestamp(t *testing.T) {
 		Expected string `json:"expected"`
 		Title    string `json:"title"`
 	}
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open the nodes list",
 			chromedp.Navigate(srv.appURL+"/nodes"),
-			chromedp.WaitReady(`time[data-fmt="relative"]`, chromedp.ByQuery)),
+			chromedp.WaitReady(chromedp.CSS(`time[data-fmt="relative"]`))),
 		step("read the relative time",
-			chromedp.Evaluate(`(function () {
+			evalInto(`(function () {
 				var el = document.querySelector('time[data-fmt="relative"]');
 				return {
 					text: el.textContent,

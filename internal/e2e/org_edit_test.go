@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 )
 
@@ -27,18 +25,18 @@ func TestE2EOrgProfileSettingsSave(t *testing.T) {
 
 	var name string
 	settingsURL := srv.appURL + "/orgs/" + org.Slug + "/settings"
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open Settings › Profile",
 			chromedp.Navigate(settingsURL),
-			chromedp.WaitVisible(`#org_name`, chromedp.ByQuery),
-			chromedp.Value(`#org_name`, &name, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`#org_name`)),
+			into(chromedp.Value(chromedp.CSS(`#org_name`)), &name)),
 		step("change the region and save",
-			chromedp.SetValue(`#org_region`, "Buffalo, NY", chromedp.ByQuery),
-			chromedp.Click(`[data-testid="save-profile-settings"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="flash-ok"]`, chromedp.ByQuery)),
+			chromedp.SetValue(chromedp.CSS(`#org_region`), "Buffalo, NY"),
+			chromedp.Click(chromedp.CSS(`[data-testid="save-profile-settings"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="flash-ok"]`))),
 	); err != nil {
 		t.Fatalf("browser run against %s: %v", settingsURL, err)
 	}
@@ -71,22 +69,22 @@ func TestE2EOrgProfileSettingsKeepsWorkOnError(t *testing.T) {
 
 	var errText, nameVal, slugVal string
 	settingsURL := srv.appURL + "/orgs/" + beta.Slug + "/settings"
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open Settings › Profile",
 			chromedp.Navigate(settingsURL),
-			chromedp.WaitVisible(`#org_slug`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`#org_slug`))),
 		step("rename onto a taken slug and save",
-			chromedp.SetValue(`#org_name`, "Beta Renamed", chromedp.ByQuery),
-			chromedp.SetValue(`#org_slug`, "alpha", chromedp.ByQuery),
-			chromedp.Click(`[data-testid="save-profile-settings"]`, chromedp.ByQuery)),
+			chromedp.SetValue(chromedp.CSS(`#org_name`), "Beta Renamed"),
+			chromedp.SetValue(chromedp.CSS(`#org_slug`), "alpha"),
+			chromedp.Click(chromedp.CSS(`[data-testid="save-profile-settings"]`))),
 		step("see the error with the work kept",
-			chromedp.WaitVisible(`[data-testid="settings-form-error"]`, chromedp.ByQuery),
-			chromedp.Text(`[data-testid="settings-form-error"]`, &errText, chromedp.ByQuery),
-			chromedp.Value(`#org_name`, &nameVal, chromedp.ByQuery),
-			chromedp.Value(`#org_slug`, &slugVal, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="settings-form-error"]`)),
+			into(chromedp.Text(chromedp.CSS(`[data-testid="settings-form-error"]`)), &errText),
+			into(chromedp.Value(chromedp.CSS(`#org_name`)), &nameVal),
+			into(chromedp.Value(chromedp.CSS(`#org_slug`)), &slugVal)),
 	); err != nil {
 		t.Fatalf("browser run against %s: %v", settingsURL, err)
 	}
@@ -115,21 +113,21 @@ func TestE2EOrgLinksSettingsAddRow(t *testing.T) {
 	const countRows = `document.querySelectorAll('[data-testid="settings-links"] .link-row').length`
 	var before, after int
 	settingsURL := srv.appURL + "/orgs/" + org.Slug + "/settings"
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open Settings › Profile",
 			chromedp.Navigate(settingsURL),
-			chromedp.WaitVisible(`[data-testid="add-link"]`, chromedp.ByQuery),
-			chromedp.Evaluate(countRows, &before)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="add-link"]`)),
+			evalInto(countRows, &before)),
 		step("add a link row",
-			chromedp.Click(`[data-testid="add-link"]`, chromedp.ByQuery),
-			chromedp.Evaluate(countRows, &after)),
+			chromedp.Click(chromedp.CSS(`[data-testid="add-link"]`)),
+			evalInto(countRows, &after)),
 		step("fill in the link and save",
-			chromedp.SetValue(`[data-testid="settings-links"] .link-row:last-child .link-value`, "https://example.org", chromedp.ByQuery),
-			chromedp.Click(`[data-testid="save-links"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="flash-ok"]`, chromedp.ByQuery)),
+			chromedp.SetValue(chromedp.CSS(`[data-testid="settings-links"] .link-row:last-child .link-value`), "https://example.org"),
+			chromedp.Click(chromedp.CSS(`[data-testid="save-links"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="flash-ok"]`))),
 	); err != nil {
 		t.Fatalf("browser run against %s: %v", settingsURL, err)
 	}

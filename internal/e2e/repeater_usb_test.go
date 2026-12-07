@@ -46,25 +46,25 @@ func TestE2EApplyConfigOverUSB(t *testing.T) {
 		defer cancel()
 		fake := installFakeRepeater(t, bctx, rep.PublicKeyHex)
 		var locked bool
-		if err := chromedp.Run(bctx,
+		if err := chromedp.Do(bctx,
 			setSessionCookie(cookie),
 			step("open the configuration pane",
 				chromedp.Navigate(url),
-				chromedp.WaitVisible(`[data-testid="config-commands"] button[data-run]`, chromedp.ByQuery)),
+				chromedp.WaitVisible(chromedp.CSS(`[data-testid="config-commands"] button[data-run]`))),
 			step("choose the USB cable",
 				chooseTransport("usb")),
 			stepWithin("connect and check it's this repeater", connectWithin,
-				chromedp.Click(`[data-testid="connect"]`, chromedp.ByQuery),
-				chromedp.Poll(runAllReady, nil)),
+				chromedp.Click(chromedp.CSS(`[data-testid="connect"]`)),
+				chromedp.Poll[chromedp.Void](runAllReady)),
 			step("see the connection choice locked",
-				chromedp.Evaluate(`document.querySelector('[data-testid="transport"]').disabled`, &locked)),
+				evalInto(`document.querySelector('[data-testid="transport"]').disabled`, &locked)),
 			step("run all the profile's commands",
-				chromedp.Click(`[data-testid="config-run-all"]`, chromedp.ByQuery),
-				chromedp.Poll(`document.querySelectorAll('.cfg-status.text-success').length === 2`, nil)),
+				chromedp.Click(chromedp.CSS(`[data-testid="config-run-all"]`)),
+				chromedp.Poll[chromedp.Void](`document.querySelectorAll('.cfg-status.text-success').length === 2`)),
 			step("reboot when offered",
-				chromedp.WaitVisible(`[data-testid="reboot-prompt"]`, chromedp.ByQuery),
-				chromedp.Click(`[data-testid="reboot"]`, chromedp.ByQuery),
-				chromedp.Poll(`document.querySelector('[data-testid="reboot-prompt"]').hidden`, nil)),
+				chromedp.WaitVisible(chromedp.CSS(`[data-testid="reboot-prompt"]`)),
+				chromedp.Click(chromedp.CSS(`[data-testid="reboot"]`)),
+				chromedp.Poll[chromedp.Void](`document.querySelector('[data-testid="reboot-prompt"]').hidden`)),
 		); err != nil {
 			t.Fatalf("browser run: %v (the fake repeater ran %q; page: %s)", err, fake.lines(), configureState(bctx))
 		}
@@ -86,30 +86,30 @@ func TestE2EApplyConfigOverUSB(t *testing.T) {
 		defer cancel()
 		fake := installFakeRepeater(t, bctx, rep.PublicKeyHex)
 		var status, label string
-		if err := chromedp.Run(bctx,
+		if err := chromedp.Do(bctx,
 			setSessionCookie(cookie),
 			step("open the Configure tab",
 				chromedp.Navigate(srv.appURL+"/repeaters/"+rep.PublicID+"/configure"),
-				chromedp.WaitVisible(`[data-testid="connect"]`, chromedp.ByQuery)),
+				chromedp.WaitVisible(chromedp.CSS(`[data-testid="connect"]`))),
 			step("choose the USB cable",
 				chooseTransport("usb")),
 			stepWithin("connect and check it's this repeater", connectWithin,
-				chromedp.Click(`[data-testid="connect"]`, chromedp.ByQuery),
-				chromedp.Poll(`!document.getElementById("cmdsend").disabled`, nil)),
+				chromedp.Click(chromedp.CSS(`[data-testid="connect"]`)),
+				chromedp.Poll[chromedp.Void](`!document.getElementById("cmdsend").disabled`)),
 			step("send a command from the console",
-				chromedp.SendKeys(`#cmdinput`, "get name\r", chromedp.ByQuery),
-				chromedp.Poll(`Array.from(document.querySelectorAll("#log .ev-sent")).some(function (e) { return /get name/.test(e.textContent); })`, nil)),
+				chromedp.SendKeys(chromedp.CSS(`#cmdinput`), "get name\r"),
+				chromedp.Poll[chromedp.Void](`Array.from(document.querySelectorAll("#log .ev-sent")).some(function (e) { return /get name/.test(e.textContent); })`)),
 			step("switch to the configuration on the same connection",
-				chromedp.Click(`[data-testid="pane-configuration"]`, chromedp.ByQuery),
-				chromedp.Poll(runAllReady, nil)),
+				chromedp.Click(chromedp.CSS(`[data-testid="pane-configuration"]`)),
+				chromedp.Poll[chromedp.Void](runAllReady)),
 			step("run all the profile's commands",
-				chromedp.Click(`[data-testid="config-run-all"]`, chromedp.ByQuery),
-				chromedp.Poll(`document.querySelectorAll('.cfg-status.text-success').length === 2`, nil),
-				chromedp.Text(`[data-testid="conn-status"]`, &status, chromedp.ByQuery)),
+				chromedp.Click(chromedp.CSS(`[data-testid="config-run-all"]`)),
+				chromedp.Poll[chromedp.Void](`document.querySelectorAll('.cfg-status.text-success').length === 2`),
+				into(chromedp.Text(chromedp.CSS(`[data-testid="conn-status"]`)), &status)),
 			step("disconnect",
-				chromedp.Click(`[data-testid="connect"]`, chromedp.ByQuery),
-				chromedp.Poll(`document.getElementById("cmdsend").disabled`, nil),
-				chromedp.Text(`#connect-label`, &label, chromedp.ByQuery)),
+				chromedp.Click(chromedp.CSS(`[data-testid="connect"]`)),
+				chromedp.Poll[chromedp.Void](`document.getElementById("cmdsend").disabled`),
+				into(chromedp.Text(chromedp.CSS(`#connect-label`)), &label)),
 		); err != nil {
 			t.Fatalf("browser run: %v (the fake repeater ran %q; page: %s)", err, fake.lines(), configureState(bctx))
 		}
@@ -132,19 +132,19 @@ func TestE2EApplyConfigOverUSB(t *testing.T) {
 		fake := installFakeRepeater(t, bctx, strings.Repeat("ab", 32))
 		var errText string
 		var runAll bool
-		if err := chromedp.Run(bctx,
+		if err := chromedp.Do(bctx,
 			setSessionCookie(cookie),
 			step("open the configuration pane",
 				chromedp.Navigate(url),
-				chromedp.WaitVisible(`[data-testid="config-commands"] button[data-run]`, chromedp.ByQuery)),
+				chromedp.WaitVisible(chromedp.CSS(`[data-testid="config-commands"] button[data-run]`))),
 			step("choose the USB cable",
 				chooseTransport("usb")),
 			stepWithin("connect and be refused as a different repeater", connectWithin,
-				chromedp.Click(`[data-testid="connect"]`, chromedp.ByQuery),
-				chromedp.WaitVisible(`#log .ev-error`, chromedp.ByQuery),
-				chromedp.Text(`#log .ev-error`, &errText, chromedp.ByQuery)),
+				chromedp.Click(chromedp.CSS(`[data-testid="connect"]`)),
+				chromedp.WaitVisible(chromedp.CSS(`#log .ev-error`)),
+				into(chromedp.Text(chromedp.CSS(`#log .ev-error`)), &errText)),
 			step("see Run all still disabled",
-				chromedp.Evaluate(runAllReady, &runAll)),
+				evalInto(runAllReady, &runAll)),
 		); err != nil {
 			t.Fatalf("browser run: %v (the fake repeater ran %q; page: %s)", err, fake.lines(), configureState(bctx))
 		}
@@ -171,7 +171,7 @@ func configureState(ctx context.Context) string {
 	// WithoutCancel keeps the tab (ctx's values) while dropping its deadline.
 	dctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
-	_ = chromedp.Run(dctx, chromedp.Evaluate(`JSON.stringify({
+	_ = chromedp.Do(dctx, evalInto(`JSON.stringify({
 		runAllDisabled: (document.querySelector('[data-testid="config-run-all"]') || {}).disabled,
 		runButtons: document.querySelectorAll('[data-testid="config-commands"] button[data-run]').length,
 		hint: (document.querySelector('[data-testid="config-hint"]') || {}).textContent,
@@ -195,11 +195,11 @@ func TestConfigureStateSurvivesAnExpiredDeadline(t *testing.T) {
 
 	bctx, cancel, _ := startBrowser(t)
 	defer cancel()
-	if err := chromedp.Run(bctx,
+	if err := chromedp.Do(bctx,
 		setSessionCookie(cookie),
 		step("open the configuration pane",
 			chromedp.Navigate(srv.appURL+"/repeaters/"+rep.PublicID+"/configure?pane=configuration"),
-			chromedp.WaitVisible(`.tab-pane.active`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`.tab-pane.active`))),
 	); err != nil {
 		t.Fatalf("open configure: %v", err)
 	}

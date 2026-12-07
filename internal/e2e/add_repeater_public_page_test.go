@@ -5,8 +5,6 @@ package e2e
 import (
 	"testing"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 )
 
@@ -27,13 +25,13 @@ func TestE2EAddRepeaterPublicPageOption(t *testing.T) {
 	}
 	for _, c := range cases {
 		// WaitVisible on the checkbox itself proves it rendered and is visible.
-		err := chromedp.Run(bctx,
-			network.Enable(),
-			cdplog.Enable(),
+		err := chromedp.Do(bctx,
+			networkEnable(),
+			logEnable(),
 			setSessionCookie(cookie),
 			step("open the "+c.name+" step",
 				chromedp.Navigate(srv.appURL+c.url),
-				chromedp.WaitVisible(c.selector, chromedp.ByQuery)),
+				chromedp.WaitVisible(chromedp.CSS(c.selector))),
 		)
 		if err != nil {
 			t.Errorf("%s step: public-page checkbox (%s) not visible: %v", c.name, c.selector, err)

@@ -5,8 +5,6 @@ package e2e
 import (
 	"testing"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 )
 
@@ -35,18 +33,18 @@ func TestE2EConsoleConfirmBanner(t *testing.T) {
 	// --- unconfirmed: confirm-banner visible; location-banner present but hidden
 	// (it's revealed live by console.js once the repeater confirms with admin) ---
 	var confirmBanner, locBannerHidden bool
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open the unconfirmed repeater's console",
 			chromedp.Navigate(srv.appURL+"/repeaters/"+unconfirmed.PublicID+"/configure"),
-			chromedp.WaitVisible(`[data-testid="allowed-commands"]`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="allowed-commands"]`))),
 		step("read its banners",
-			chromedp.Evaluate(`!!document.querySelector('[data-testid="confirm-banner"]')`, &confirmBanner),
+			evalInto(`!!document.querySelector('[data-testid="confirm-banner"]')`, &confirmBanner),
 			// Computed display must be none — guards the Bootstrap gotcha where .d-flex
 			// (display:flex !important) would override the [hidden] attribute.
-			chromedp.Evaluate(`(function () { var b = document.querySelector('[data-testid="location-banner"]'); return !!b && getComputedStyle(b).display === 'none'; })()`, &locBannerHidden)),
+			evalInto(`(function () { var b = document.querySelector('[data-testid="location-banner"]'); return !!b && getComputedStyle(b).display === 'none'; })()`, &locBannerHidden)),
 	); err != nil {
 		t.Fatalf("browser run (unconfirmed): %v", err)
 	}
@@ -59,13 +57,13 @@ func TestE2EConsoleConfirmBanner(t *testing.T) {
 
 	// --- confirmed, no location: location-banner + fetch button, no confirm banner ---
 	var confirmBannerB, fetchBtn bool
-	if err := chromedp.Run(bctx,
+	if err := chromedp.Do(bctx,
 		step("open the confirmed repeater's console",
 			chromedp.Navigate(srv.appURL+"/repeaters/"+located.PublicID+"/configure"),
-			chromedp.WaitVisible(`[data-testid="location-banner"]`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="location-banner"]`))),
 		step("read its banners",
-			chromedp.Evaluate(`!!document.querySelector('[data-testid="confirm-banner"]')`, &confirmBannerB),
-			chromedp.Evaluate(`!!document.querySelector('[data-testid="fetch-location"]')`, &fetchBtn)),
+			evalInto(`!!document.querySelector('[data-testid="confirm-banner"]')`, &confirmBannerB),
+			evalInto(`!!document.querySelector('[data-testid="fetch-location"]')`, &fetchBtn)),
 	); err != nil {
 		t.Fatalf("browser run (confirmed): %v", err)
 	}

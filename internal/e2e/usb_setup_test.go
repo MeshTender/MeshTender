@@ -32,34 +32,34 @@ func TestE2EUSBSetupRunsEachCommand(t *testing.T) {
 
 	bctx, cancel, watch := startBrowser(t)
 	defer cancel()
-	dialogs := acceptDialogs(bctx)
+	dialogs := acceptDialogs(t, bctx)
 	fake := installFakeRepeater(t, bctx, strings.Repeat("ab", 32))
 
 	var failure, preview string
 	var refused bool
-	if err := chromedp.Run(bctx,
+	if err := chromedp.Do(bctx,
 		setSessionCookie(cookie),
 		step("open USB setup",
 			chromedp.Navigate(srv.appURL+"/repeaters/add?step=serial&method=serial"),
-			chromedp.WaitVisible(`#generate`, chromedp.ByQuery),
+			chromedp.WaitVisible(chromedp.CSS(`#generate`)),
 			// The random key is generated asynchronously on load.
-			chromedp.Poll(`/^[0-9a-f]{64}$/.test(document.getElementById("pubkey").textContent)`, nil)),
+			chromedp.Poll[chromedp.Void](`/^[0-9a-f]{64}$/.test(document.getElementById("pubkey").textContent)`)),
 		step("be refused an admin password the firmware would cut short",
-			chromedp.SendKeys(`#name`, "MT Test", chromedp.ByQuery),
+			chromedp.SendKeys(chromedp.CSS(`#name`), "MT Test"),
 			// 16 bytes in 15 characters: past the firmware's buffer, which would cut
 			// it short, so setup refuses it (the alert is auto-accepted).
-			chromedp.Evaluate(`document.getElementById("admin_password").value = "fifteen-chars-é"`, nil),
-			chromedp.Click(`#generate`, chromedp.ByQuery),
+			chromedp.Evaluate[chromedp.Void](`document.getElementById("admin_password").value = "fifteen-chars-é"`),
+			chromedp.Click(chromedp.CSS(`#generate`)),
 			dialogs.waitFor("The admin password can be at most"),
-			chromedp.Evaluate(`document.getElementById("review-card").hidden`, &refused)),
+			evalInto(`document.getElementById("review-card").hidden`, &refused)),
 		step("review the setup commands",
-			chromedp.Evaluate(`document.getElementById("admin_password").value = "s3cret admin"`, nil),
-			chromedp.SendKeys(`#guest_password`, "visitor", chromedp.ByQuery),
-			chromedp.Click(`#generate`, chromedp.ByQuery),
-			chromedp.WaitVisible(`#run`, chromedp.ByQuery),
-			chromedp.Text(`#cmdlist`, &preview, chromedp.ByQuery)),
+			chromedp.Evaluate[chromedp.Void](`document.getElementById("admin_password").value = "s3cret admin"`),
+			chromedp.SendKeys(chromedp.CSS(`#guest_password`), "visitor"),
+			chromedp.Click(chromedp.CSS(`#generate`)),
+			chromedp.WaitVisible(chromedp.CSS(`#run`)),
+			into(chromedp.Text(chromedp.CSS(`#cmdlist`)), &preview)),
 		step("start setup",
-			chromedp.Click(`#run`, chromedp.ByQuery)),
+			chromedp.Click(chromedp.CSS(`#run`))),
 	); err != nil {
 		t.Fatalf("browser run: %v (the fake repeater ran %q)", err, fake.lines())
 	}
@@ -70,7 +70,7 @@ func TestE2EUSBSetupRunsEachCommand(t *testing.T) {
 	var reps []*store.Repeater
 	for deadline := time.Now().Add(40 * time.Second); len(reps) == 0; {
 		if time.Now().After(deadline) {
-			_ = chromedp.Run(bctx, chromedp.Evaluate(`Array.from(document.querySelectorAll("#log .ev-error")).map(function (e) { return e.textContent; }).join("; ")`, &failure))
+			_ = chromedp.Do(bctx, evalInto(`Array.from(document.querySelectorAll("#log .ev-error")).map(function (e) { return e.textContent; }).join("; ")`, &failure))
 			t.Fatalf("no repeater saved; errors %q; the fake repeater ran %q", failure, fake.lines())
 		}
 		time.Sleep(200 * time.Millisecond)

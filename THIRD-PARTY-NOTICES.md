@@ -1512,12 +1512,10 @@ Not present in the shipped binary or container. Listed for completeness.
   Copyright (c) 2014 Cenk Altı
 - **github.com/cespare/xxhash/v2** v2.3.0 — MIT  
   Copyright (c) 2016 Caleb Spare
-- **github.com/chromedp/cdproto** v0.0.0-20260714215040-dc233986426f — MIT  
-  Copyright (c) 2016-2025 Kenneth Shaw
-- **github.com/chromedp/chromedp** v0.16.0 — MIT  
-  Copyright (c) 2016-2025 Kenneth Shaw
-- **github.com/chromedp/sysutil** v1.1.0 — MIT  
-  Copyright (c) 2016-2017 Kenneth Shaw
+- **github.com/chromedp/cdproto** v0.161.2 — MIT  
+  Copyright (c) 2016-2026 Kenneth Shaw
+- **github.com/chromedp/chromedp** v0.24.6 — MIT  
+  Copyright (c) 2016-2026 Kenneth Shaw
 - **github.com/containerd/errdefs** v1.0.0 — Apache-2.0  
   (c) You must retain, in the Source form of any Derivative Works  
   Copyright The containerd Authors  
@@ -1562,9 +1560,6 @@ Not present in the shipped binary or container. Listed for completeness.
   copyright notice that is included in or attached to the work
 - **github.com/felixge/httpsnoop** v1.1.0 — MIT  
   Copyright (c) 2016 Felix Geisendörfer (felix@debuggable.com)
-- **github.com/go-json-experiment/json** v1.27.2 — BSD-3-Clause  
-  Copyright (c) 2020 The Go Authors. All rights reserved.  
-  copyright notice, this list of conditions and the following disclaimer
 - **github.com/go-logr/logr** v1.4.4 — Apache-2.0  
   (c) You must retain, in the Source form of any Derivative Works  
   Copyright {yyyy} {name of copyright owner}  
@@ -1575,12 +1570,6 @@ Not present in the shipped binary or container. Listed for completeness.
   Copyright [yyyy] [name of copyright owner]  
   copyright license to reproduce, prepare Derivative Works of,  
   copyright notice that is included in or attached to the work
-- **github.com/gobwas/httphead** v0.1.0 — MIT  
-  Copyright (c) 2017 Sergey Kamardin
-- **github.com/gobwas/pool** v0.2.1 — MIT  
-  Copyright (c) 2017-2019 Sergey Kamardin <gobwas@gmail.com>
-- **github.com/gobwas/ws** v1.4.0 — MIT  
-  Copyright (c) 2017-2021 Sergey Kamardin <gobwas@gmail.com>
 - **github.com/google/licensecheck** v0.3.1 — BSD-3-Clause  
   Copyright (c) 2019 The Go Authors. All rights reserved.  
   copyright notice, this list of conditions and the following disclaimer

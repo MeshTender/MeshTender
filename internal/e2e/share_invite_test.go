@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 
 	"github.com/MeshTender/MeshTender/internal/store"
@@ -33,19 +31,19 @@ func TestE2ECreateInvitePage(t *testing.T) {
 	shareURL := srv.appURL + "/repeaters/" + rep.PublicID + "/settings/people"
 
 	var hasDescription, boxes bool
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open Settings › People",
 			chromedp.Navigate(shareURL),
-			chromedp.WaitVisible(`[data-testid="new-invite"]`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="new-invite"]`))),
 		step("open the new-invite form",
-			chromedp.Click(`[data-testid="new-invite"]`, chromedp.ByQuery),
+			chromedp.Click(chromedp.CSS(`[data-testid="new-invite"]`)),
 			// htmx loads the fragment: wait for the command grid, then check the fields.
-			chromedp.WaitVisible(`[data-testid="invite-form"] [data-check-scope]`, chromedp.ByQuery),
-			chromedp.Evaluate(`!!document.querySelector('[data-testid="invite-form"] input[name=description]')`, &hasDescription),
-			chromedp.Evaluate(`document.querySelectorAll('[data-testid="invite-form"] input[name=cmd]').length > 0`, &boxes)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="invite-form"] [data-check-scope]`)),
+			evalInto(`!!document.querySelector('[data-testid="invite-form"] input[name=description]')`, &hasDescription),
+			evalInto(`document.querySelectorAll('[data-testid="invite-form"] input[name=cmd]').length > 0`, &boxes)),
 	); err != nil {
 		t.Fatalf("browser run against %s: %v", shareURL, err)
 	}

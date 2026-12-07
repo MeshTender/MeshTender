@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 
 	"github.com/MeshTender/MeshTender/internal/store"
@@ -35,20 +33,20 @@ func TestE2EConfigProfileSelect(t *testing.T) {
 	var heading, steps string
 	var rowActive bool
 	cfgURL := srv.appURL + "/orgs/" + org.Slug + "/guide/repeaters"
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open the configuration",
 			chromedp.Navigate(cfgURL),
-			chromedp.WaitVisible(`[data-testid="config-profile-list"]`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="config-profile-list"]`))),
 		// Click the second row's name to select it.
 		step("select the second profile",
-			chromedp.Click(`[data-testid="config-profile-row"]:nth-of-type(2)`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="config-preview"]`, chromedp.ByQuery),
-			chromedp.Text(`[data-testid="config-preview"] .card-title`, &heading, chromedp.ByQuery),
-			chromedp.Text(`[data-testid="config-commands"]`, &steps, chromedp.ByQuery),
-			chromedp.Evaluate(`!!document.querySelector('[data-testid="config-profile-row"]:nth-of-type(2).active')`, &rowActive)),
+			chromedp.Click(chromedp.CSS(`[data-testid="config-profile-row"]:nth-of-type(2)`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="config-preview"]`)),
+			into(chromedp.Text(chromedp.CSS(`[data-testid="config-preview"] .card-title`)), &heading),
+			into(chromedp.Text(chromedp.CSS(`[data-testid="config-commands"]`)), &steps),
+			evalInto(`!!document.querySelector('[data-testid="config-profile-row"]:nth-of-type(2).active')`, &rowActive)),
 	); err != nil {
 		t.Fatalf("browser run against %s: %v", cfgURL, err)
 	}
@@ -80,24 +78,24 @@ func TestE2EConfigProfileNewPage(t *testing.T) {
 
 	var heading, currentURL string
 	cfgURL := srv.appURL + "/orgs/" + org.Slug + "/settings/profiles"
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open the configuration",
 			chromedp.Navigate(cfgURL),
-			chromedp.WaitVisible(`[data-testid="config-profile-add"]`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="config-profile-add"]`))),
 		step("open the new-profile form",
-			chromedp.Click(`[data-testid="config-profile-add"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`input[name=profile_name]`, chromedp.ByQuery)),
+			chromedp.Click(chromedp.CSS(`[data-testid="config-profile-add"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`input[name=profile_name]`))),
 		step("save the new profile",
-			chromedp.SetValue(`input[name=profile_name]`, "Heltec", chromedp.ByQuery),
-			chromedp.SetValue(`textarea[name=profile_steps]`, "# heltec base", chromedp.ByQuery),
-			chromedp.Click(`[data-testid="save-profile"]`, chromedp.ByQuery),
+			chromedp.SetValue(chromedp.CSS(`input[name=profile_name]`), "Heltec"),
+			chromedp.SetValue(chromedp.CSS(`textarea[name=profile_steps]`), "# heltec base"),
+			chromedp.Click(chromedp.CSS(`[data-testid="save-profile"]`)),
 			// Back on the list, now showing the new profile.
-			chromedp.WaitVisible(`[data-testid="config-profile-list"]`, chromedp.ByQuery),
-			chromedp.Text(`[data-testid="config-preview"] .card-title`, &heading, chromedp.ByQuery),
-			chromedp.Location(&currentURL)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="config-profile-list"]`)),
+			into(chromedp.Text(chromedp.CSS(`[data-testid="config-preview"] .card-title`)), &heading),
+			into(chromedp.Location(), &currentURL)),
 	); err != nil {
 		t.Fatalf("browser run against %s: %v", cfgURL, err)
 	}

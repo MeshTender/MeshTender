@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 )
 
@@ -30,27 +28,27 @@ func TestE2EOrgNavigation(t *testing.T) {
 
 	activeTab := `document.querySelector('[data-testid="org-tabs"] .nav-link.active').dataset.testid`
 	var afterActivity, afterObservers, publicHref string
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open the org's home",
 			chromedp.Navigate(srv.appURL+"/orgs/"+org.Slug),
-			chromedp.WaitVisible(`[data-testid="org-public-page"]`, chromedp.ByQuery),
-			chromedp.AttributeValue(`[data-testid="org-public-page"]`, "href", &publicHref, nil, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="org-public-page"]`)),
+			attributeInto(chromedp.CSS(`[data-testid="org-public-page"]`), "href", &publicHref)),
 		step("open Check-ins",
-			chromedp.Click(`[data-testid="org-tab-checkins"]`, chromedp.ByQuery),
+			chromedp.Click(chromedp.CSS(`[data-testid="org-tab-checkins"]`)),
 			// Nets and member activity share the Check-ins page.
-			chromedp.WaitVisible(`[data-testid="checkins-nets"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="checkins-activity"]`, chromedp.ByQuery),
-			chromedp.Evaluate(activeTab, &afterActivity)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="checkins-nets"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="checkins-activity"]`)),
+			evalInto(activeTab, &afterActivity)),
 		step("open Settings",
-			chromedp.Click(`[data-testid="org-tab-settings"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="settings-profile"]`, chromedp.ByQuery)),
+			chromedp.Click(chromedp.CSS(`[data-testid="org-tab-settings"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="settings-profile"]`))),
 		step("open Settings › MQTT",
-			chromedp.Click(`[data-testid="org-settings-mqtt"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="broker-card"]`, chromedp.ByQuery),
-			chromedp.Evaluate(activeTab, &afterObservers)),
+			chromedp.Click(chromedp.CSS(`[data-testid="org-settings-mqtt"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="broker-card"]`)),
+			evalInto(activeTab, &afterObservers)),
 	); err != nil {
 		t.Fatalf("navigate org tabs: %v", err)
 	}
@@ -72,17 +70,17 @@ func TestE2EOrgNavigation(t *testing.T) {
 	}
 	var memberTab string
 	var settingsShown bool
-	if err := chromedp.Run(bctx,
+	if err := chromedp.Do(bctx,
 		setSessionCookie(memberCookie),
 		step("open the org's Guide as a member",
 			chromedp.Navigate(srv.appURL+"/orgs/"+org.Slug),
-			chromedp.Click(`[data-testid="org-tab-guide"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="org-guide-repeaters"]`, chromedp.ByQuery)),
+			chromedp.Click(chromedp.CSS(`[data-testid="org-tab-guide"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="org-guide-repeaters"]`))),
 		step("open the recommended configuration",
-			chromedp.Click(`[data-testid="org-guide-repeaters"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="org-guide-repeaters"][aria-current="page"]`, chromedp.ByQuery),
-			chromedp.Evaluate(activeTab, &memberTab),
-			chromedp.Evaluate(`!!document.querySelector('[data-testid="org-tab-settings"]')`, &settingsShown)),
+			chromedp.Click(chromedp.CSS(`[data-testid="org-guide-repeaters"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="org-guide-repeaters"][aria-current="page"]`)),
+			evalInto(activeTab, &memberTab),
+			evalInto(`!!document.querySelector('[data-testid="org-tab-settings"]')`, &settingsShown)),
 	); err != nil {
 		t.Fatalf("member to recommended configuration: %v", err)
 	}

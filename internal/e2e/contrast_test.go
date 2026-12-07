@@ -10,8 +10,6 @@ import (
 	"testing"
 	"time"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 
 	"github.com/MeshTender/MeshTender/internal/observe/observetest"
@@ -318,22 +316,22 @@ func TestContrastMeetsWCAGAA(t *testing.T) {
 	covered := map[string]bool{}
 	measure := func(label, url string, auth bool) {
 		pages++
-		actions := []chromedp.Action{network.Enable(), cdplog.Enable()}
+		actions := []action{networkEnable(), logEnable()}
 		if auth {
 			actions = append(actions, setSessionCookie(cookie))
 		} else {
-			actions = append(actions, network.ClearBrowserCookies())
+			actions = append(actions, clearBrowserCookies())
 		}
 		var raw string
 		actions = append(actions,
 			chromedp.EmulateViewport(1280, 1000),
 			step("open "+label,
 				chromedp.Navigate(url),
-				chromedp.WaitVisible(`body`, chromedp.ByQuery),
-				chromedp.Poll(pageAtRest, nil)),
-			step("measure "+label+"'s contrast", chromedp.Evaluate(contrastProbe, &raw)),
+				chromedp.WaitVisible(chromedp.CSS(`body`)),
+				chromedp.Poll[chromedp.Void](pageAtRest)),
+			step("measure "+label+"'s contrast", evalInto(contrastProbe, &raw)),
 		)
-		if err := chromedp.Run(bctx, actions...); err != nil {
+		if err := chromedp.Do(bctx, actions...); err != nil {
 			t.Errorf("%s: %v", label, err)
 			return
 		}

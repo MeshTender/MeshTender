@@ -5,8 +5,6 @@ package e2e
 import (
 	"testing"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 
 	"github.com/MeshTender/MeshTender/internal/geo"
@@ -83,23 +81,23 @@ func TestE2ERepeaterConfigTab(t *testing.T) {
 		HasConnect     bool   `json:"hasConnect"`
 		Hint           string `json:"hint"`
 	}
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open the Configuration pane",
 			chromedp.Navigate(url),
-			chromedp.Click(`[data-testid="pane-configuration"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="config-commands"] .list-group-item`, chromedp.ByQuery),
-			chromedp.Poll(`location.search === "?pane=configuration"`, nil)),
+			chromedp.Click(chromedp.CSS(`[data-testid="pane-configuration"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="config-commands"] .list-group-item`)),
+			chromedp.Poll[chromedp.Void](`location.search === "?pane=configuration"`)),
 		step("switch to the KISS modem",
 			chooseTransport("air"),
-			chromedp.Poll(`document.getElementById("connect-label").textContent === "Connect modem"`, nil),
+			chromedp.Poll[chromedp.Void](`document.getElementById("connect-label").textContent === "Connect modem"`),
 			// Switching reloads the configuration (what may run differs); wait for it.
-			chromedp.Poll(`document.querySelector('[data-testid="config-hint"]').textContent === "Connect the modem above to run them."`, nil),
+			chromedp.Poll[chromedp.Void](`document.querySelector('[data-testid="config-hint"]').textContent === "Connect the modem above to run them."`),
 			// The command rows render after config.json resolves.
-			chromedp.WaitVisible(`[data-testid="config-commands"] .list-group-item`, chromedp.ByQuery)),
-		step("read the commands", chromedp.Evaluate(summarize, &out)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="config-commands"] .list-group-item`))),
+		step("read the commands", evalInto(summarize, &out)),
 	); err != nil {
 		t.Fatalf("browser run against %s: %v", url, err)
 	}

@@ -53,19 +53,19 @@ func TestAnalyticsKindCards(t *testing.T) {
 	defer cancel()
 
 	var probeReq, botReq, notFoundReq, totalReq, probeCard, pagesCard string
-	if err := chromedp.Run(ctx,
+	if err := chromedp.Do(ctx,
 		setSessionCookie(cookie),
 		step("open the analytics page",
 			chromedp.Navigate(srv.appURL+"/admin/analytics"),
-			chromedp.WaitVisible(`[data-testid="probe-card"]`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="probe-card"]`))),
 		step("read the cards",
-			chromedp.Text(`[data-testid="probe-requests"]`, &probeReq, chromedp.ByQuery),
-			chromedp.Text(`[data-testid="bot-requests"]`, &botReq, chromedp.ByQuery),
-			chromedp.Text(`[data-testid="notfound-requests"]`, &notFoundReq, chromedp.ByQuery),
-			chromedp.Text(`[data-testid="probe-card"]`, &probeCard, chromedp.ByQuery),
+			into(chromedp.Text(chromedp.CSS(`[data-testid="probe-requests"]`)), &probeReq),
+			into(chromedp.Text(chromedp.CSS(`[data-testid="bot-requests"]`)), &botReq),
+			into(chromedp.Text(chromedp.CSS(`[data-testid="notfound-requests"]`)), &notFoundReq),
+			into(chromedp.Text(chromedp.CSS(`[data-testid="probe-card"]`)), &probeCard),
 			// The summary tile and the busiest-pages card must both be visits-only.
-			chromedp.Text(`.card-sm .h1`, &totalReq, chromedp.ByQuery),
-			chromedp.Text(`.row-cards`, &pagesCard, chromedp.ByQuery)),
+			into(chromedp.Text(chromedp.CSS(`.card-sm .h1`)), &totalReq),
+			into(chromedp.Text(chromedp.CSS(`.row-cards`)), &pagesCard)),
 	); err != nil {
 		t.Fatalf("drive analytics page: %v", err)
 	}

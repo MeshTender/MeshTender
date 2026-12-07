@@ -5,8 +5,6 @@ package e2e
 import (
 	"testing"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 )
 
@@ -33,14 +31,14 @@ func TestE2EAlertIconsSitBesideTheBody(t *testing.T) {
 	}).filter(function (v) { return v !== null; })`
 
 	var beside []bool
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open the consent step",
 			chromedp.Navigate(srv.appURL+"/repeaters/add?step=consent&method=kiss"),
-			chromedp.WaitVisible(`#ack`, chromedp.ByQuery),
-			chromedp.Evaluate(layout, &beside)),
+			chromedp.WaitVisible(chromedp.CSS(`#ack`)),
+			evalInto(layout, &beside)),
 	); err != nil {
 		t.Fatalf("browser run: %v", err)
 	}

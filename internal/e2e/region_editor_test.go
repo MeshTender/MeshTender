@@ -10,8 +10,6 @@ import (
 	"testing"
 	"time"
 
-	cdplog "github.com/chromedp/cdproto/log"
-	"github.com/chromedp/cdproto/network"
 	"github.com/chromedp/chromedp"
 
 	"github.com/MeshTender/MeshTender/internal/geo"
@@ -35,27 +33,27 @@ func TestE2ERegionNewPage(t *testing.T) {
 	var rowText string
 	var draftFlagged bool
 	cfgURL := srv.appURL + "/orgs/" + org.Slug + "/settings/regions"
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open Settings › Regions",
 			chromedp.Navigate(cfgURL),
-			chromedp.WaitVisible(`[data-testid="config-region-add"]`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="config-region-add"]`))),
 		// New opens the attribute editor page.
 		step("open the new-region page",
-			chromedp.Click(`[data-testid="config-region-add"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`input[name=region_display]`, chromedp.ByQuery)),
+			chromedp.Click(chromedp.CSS(`[data-testid="config-region-add"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`input[name=region_display]`))),
 		step("fill in and save the region",
-			chromedp.SetValue(`input[name=region_display]`, "Buffalo", chromedp.ByQuery),
-			chromedp.SetValue(`input[name=region_token]`, "buf", chromedp.ByQuery),
-			chromedp.SetValue(`input[name=region_layer]`, "3", chromedp.ByQuery),
-			chromedp.Click(`[data-testid="save-region"]`, chromedp.ByQuery)),
+			chromedp.SetValue(chromedp.CSS(`input[name=region_display]`), "Buffalo"),
+			chromedp.SetValue(chromedp.CSS(`input[name=region_token]`), "buf"),
+			chromedp.SetValue(chromedp.CSS(`input[name=region_layer]`), "3"),
+			chromedp.Click(chromedp.CSS(`[data-testid="save-region"]`))),
 		// Back on Settings › Regions, now listing the region.
 		step("see the region listed",
-			chromedp.WaitVisible(`[data-testid="config-region-row"]`, chromedp.ByQuery),
-			chromedp.Text(`[data-testid="config-region-row"]`, &rowText, chromedp.ByQuery),
-			chromedp.Evaluate(`!!document.querySelector('[data-testid="config-region-draft"]')`, &draftFlagged)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="config-region-row"]`)),
+			into(chromedp.Text(chromedp.CSS(`[data-testid="config-region-row"]`)), &rowText),
+			evalInto(`!!document.querySelector('[data-testid="config-region-draft"]')`, &draftFlagged)),
 	); err != nil {
 		t.Fatalf("browser run against %s: %v", cfgURL, err)
 	}
@@ -114,16 +112,16 @@ func TestE2EConfigMapShowsRegionsAndPicksLocation(t *testing.T) {
 	cfgURL := srv.rootURL + "/orgs/" + org.Slug + "/guide/repeaters"
 	var counts sourceCounts
 	var rows int
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		// Slow on purpose: the map loads its basemap from CARTO.
 		stepWithin("open the configuration map", mapLoadTimeout,
 			chromedp.Navigate(cfgURL),
 			mapReady("region-map", "regions-fill")),
 		step("count the regions drawn and listed",
 			mapEval("region-map", countIn("regions"), &counts),
-			chromedp.Evaluate(`document.querySelectorAll('[data-testid="config-region-row"]').length`, &rows)),
+			evalInto(`document.querySelectorAll('[data-testid="config-region-row"]').length`, &rows)),
 	); err != nil {
 		t.Fatalf("browser run against %s: %v", cfgURL, err)
 	}
@@ -139,12 +137,12 @@ func TestE2EConfigMapShowsRegionsAndPicksLocation(t *testing.T) {
 	var matches int
 	var commands string
 	pinned := cfgURL + "?profile=ESP32&lat=42&lon=-78"
-	if err := chromedp.Run(bctx,
+	if err := chromedp.Do(bctx,
 		step("pick a location",
 			chromedp.Navigate(pinned),
-			chromedp.WaitVisible(`[data-testid="config-commands"]`, chromedp.ByQuery),
-			chromedp.Evaluate(`document.querySelectorAll('[data-testid="config-region-match"]').length`, &matches),
-			chromedp.Text(`[data-testid="config-commands"]`, &commands, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="config-commands"]`)),
+			evalInto(`document.querySelectorAll('[data-testid="config-region-match"]').length`, &matches),
+			into(chromedp.Text(chromedp.CSS(`[data-testid="config-commands"]`)), &commands)),
 	); err != nil {
 		t.Fatalf("browser run against %s: %v", pinned, err)
 	}
@@ -158,7 +156,7 @@ func TestE2EConfigMapShowsRegionsAndPicksLocation(t *testing.T) {
 	}
 	// Signed out, no editing controls anywhere on the page.
 	var controls int
-	if err := chromedp.Run(bctx, step("count the editing controls", chromedp.Evaluate(
+	if err := chromedp.Do(bctx, step("count the editing controls", evalInto(
 		`document.querySelectorAll('[data-testid="config-region-add"],[data-testid="config-region-edit"],[data-testid="config-region-delete"]').length`,
 		&controls))); err != nil {
 		t.Fatalf("control count: %v", err)
@@ -186,18 +184,18 @@ func TestE2ERootRegionExplainer(t *testing.T) {
 
 	var header, body string
 	cfgURL := srv.appURL + "/orgs/" + org.Slug + "/settings/regions"
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open Settings › Regions",
 			chromedp.Navigate(cfgURL),
-			chromedp.WaitVisible(`[data-testid="config-root-info"]`, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="config-root-info"]`))),
 		step("open the wildcard's explainer",
-			chromedp.Focus(`[data-testid="config-root-info"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`.popover .popover-body`, chromedp.ByQuery),
-			chromedp.Text(`.popover .popover-header`, &header, chromedp.ByQuery),
-			chromedp.Text(`.popover .popover-body`, &body, chromedp.ByQuery)),
+			chromedp.Focus(chromedp.CSS(`[data-testid="config-root-info"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`.popover .popover-body`)),
+			into(chromedp.Text(chromedp.CSS(`.popover .popover-header`)), &header),
+			into(chromedp.Text(chromedp.CSS(`.popover .popover-body`)), &body)),
 	); err != nil {
 		t.Fatalf("browser run against %s: %v", cfgURL, err)
 	}
@@ -238,18 +236,18 @@ func TestE2ERootFloodSwitchAutosubmits(t *testing.T) {
 	sw := `[data-testid="config-region-root"] input[name="root_allow_flood"]`
 	var checked bool
 	cfgURL := srv.appURL + "/orgs/" + org.Slug + "/settings/regions"
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		step("open Settings › Regions",
 			chromedp.Navigate(cfgURL),
-			chromedp.WaitVisible(sw, chromedp.ByQuery)),
+			chromedp.WaitVisible(chromedp.CSS(sw))),
 		// Clicking it submits the form; the page reloads with the switch off.
 		step("toggle the root flood switch",
-			reloadedBy(chromedp.Click(sw, chromedp.ByQuery)),
-			chromedp.WaitVisible(sw, chromedp.ByQuery),
-			chromedp.Evaluate(`document.querySelector('`+sw+`').checked`, &checked)),
+			reloadedBy(chromedp.Click(chromedp.CSS(sw))),
+			chromedp.WaitVisible(chromedp.CSS(sw)),
+			evalInto(`document.querySelector('`+sw+`').checked`, &checked)),
 	); err != nil {
 		t.Fatalf("browser run against %s: %v", cfgURL, err)
 	}
@@ -308,18 +306,18 @@ func TestE2ERegionAreaDraftEnablesDrawing(t *testing.T) {
 	// The draft: no area, drawing available.
 	var draftStatus string
 	var draftDrawDisabled string
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		// Slow on purpose: the map loads its basemap from CARTO.
 		stepWithin("open the draft's area page", mapLoadTimeout,
 			chromedp.Navigate(areaURL(draft)),
 			mapReady("region-map", "siblings-fill")),
 		step("read the draw tools' state",
-			chromedp.WaitVisible(drawButton, chromedp.ByQuery),
-			chromedp.Text(`#region-area-status`, &draftStatus, chromedp.ByQuery),
-			chromedp.Evaluate(drawDisabled, &draftDrawDisabled)),
+			chromedp.WaitVisible(chromedp.CSS(drawButton)),
+			into(chromedp.Text(chromedp.CSS(`#region-area-status`)), &draftStatus),
+			evalInto(drawDisabled, &draftDrawDisabled)),
 	); err != nil {
 		t.Fatalf("browser run against the draft's area page: %v", err)
 	}
@@ -333,18 +331,18 @@ func TestE2ERegionAreaDraftEnablesDrawing(t *testing.T) {
 
 	// The one that already has an area: drawing is off until it's cleared.
 	var shapedDrawDisabled string
-	if err := chromedp.Run(bctx,
+	if err := chromedp.Do(bctx,
 		// Slow on purpose: the map loads its basemap from CARTO, and the area is
 		// only drawn once it has.
 		stepWithin("open the shaped region's area page", mapLoadTimeout,
 			chromedp.Navigate(areaURL(shaped)),
 			mapReady("region-map", "siblings-fill"),
-			chromedp.Poll(`(function () {
+			chromedp.Poll[chromedp.Void](`(function () {
 				var e = window.MESHTENDER_MAPS["region-map"];
 				return !!(e && e.draw && e.draw.getSnapshot().length);
-			})()`, nil, chromedp.WithPollingTimeout(mapLoadTimeout))),
+			})()`, chromedp.WithPollingTimeout(mapLoadTimeout))),
 		step("read the draw tools' state",
-			chromedp.Evaluate(drawDisabled, &shapedDrawDisabled)),
+			evalInto(drawDisabled, &shapedDrawDisabled)),
 	); err != nil {
 		t.Fatalf("browser run against the shaped region's area page: %v", err)
 	}
@@ -394,9 +392,9 @@ func TestE2ERegionAreaEditor(t *testing.T) {
 			.filter(function (f) { return f.geometry.type === "Polygon"; }).length;
 	})()`
 	areaURL := srv.appURL + "/orgs/" + org.Slug + "/config/regions/" + strconv.FormatInt(rid, 10) + "/area"
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		// The map initializes and reports the existing area. Slow on purpose: the
 		// map loads its basemap from CARTO.
@@ -404,10 +402,10 @@ func TestE2ERegionAreaEditor(t *testing.T) {
 			chromedp.Navigate(areaURL),
 			mapReady("region-map", "siblings-fill")),
 		step("read the loaded area",
-			chromedp.Text(`#region-area-status`, &status, chromedp.ByQuery),
+			into(chromedp.Text(chromedp.CSS(`#region-area-status`)), &status),
 			mapEval("region-map", countIn("siblings"), &siblings),
-			chromedp.Evaluate(countEditable, &editable),
-			chromedp.Value(`#region_geojson`, &hidden, chromedp.ByQuery)),
+			evalInto(countEditable, &editable),
+			into(chromedp.Value(chromedp.CSS(`#region_geojson`)), &hidden)),
 	); err != nil {
 		t.Fatalf("browser run against %s: %v", areaURL, err)
 	}
@@ -427,14 +425,14 @@ func TestE2ERegionAreaEditor(t *testing.T) {
 	// Clearing the area empties the field and flips the status, then saving persists
 	// the cleared state — the round trip the "Clear area" button exists for.
 	var clearedStatus, clearedValue string
-	if err := chromedp.Run(bctx,
+	if err := chromedp.Do(bctx,
 		step("clear the area",
-			chromedp.Click(`#region-area-clear`, chromedp.ByQuery),
-			chromedp.Text(`#region-area-status`, &clearedStatus, chromedp.ByQuery),
-			chromedp.Value(`#region_geojson`, &clearedValue, chromedp.ByQuery)),
+			chromedp.Click(chromedp.CSS(`#region-area-clear`)),
+			into(chromedp.Text(chromedp.CSS(`#region-area-status`)), &clearedStatus),
+			into(chromedp.Value(chromedp.CSS(`#region_geojson`)), &clearedValue)),
 		step("save the cleared area",
-			chromedp.Click(`[data-testid="save-area"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="config-region-row"]`, chromedp.ByQuery)),
+			chromedp.Click(chromedp.CSS(`[data-testid="save-area"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="config-region-row"]`))),
 	); err != nil {
 		t.Fatalf("clear-and-save run: %v", err)
 	}
@@ -496,38 +494,38 @@ func TestE2ERegionAreaDrawsAPolygon(t *testing.T) {
 	var status, geojson string
 	areaURL := srv.appURL + "/orgs/" + org.Slug + "/config/regions/" + strconv.FormatInt(rid, 10) + "/area"
 
-	tasks := chromedp.Tasks{
-		network.Enable(),
-		cdplog.Enable(),
+	tasks := chromedp.Steps(
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		// Slow on purpose: the map loads its basemap from CARTO.
 		stepWithin("open the area page", mapLoadTimeout,
 			chromedp.Navigate(areaURL),
 			mapReady("region-map", "siblings-fill")),
 		step("pick the polygon tool",
-			chromedp.Click(`[data-testid="region-draw-polygon"]`, chromedp.ByQuery),
-			chromedp.Evaluate(`(function () {
+			chromedp.Click(chromedp.CSS(`[data-testid="region-draw-polygon"]`)),
+			evalInto(`(function () {
 				var r = document.getElementById("region-map").getBoundingClientRect();
 				return { x: r.left, y: r.top };
 			})()`, &rect)),
-	}
-	if err := chromedp.Run(bctx, tasks); err != nil {
+	)
+	if err := chromedp.Do(bctx, tasks); err != nil {
 		t.Fatalf("browser run against %s: %v", areaURL, err)
 	}
 
-	clicks := chromedp.Tasks{}
+	var clicks []action
 	for _, c := range corners {
 		clicks = append(clicks, chromedp.MouseClickXY(rect.X+c.dx, rect.Y+c.dy))
 	}
-	if err := chromedp.Run(bctx,
-		step("click the corners", clicks),
+	if err := chromedp.Do(bctx,
+		step("click the corners", clicks...),
 		// Terra Draw's polygon mode closes the ring on Enter, which is far steadier
 		// than trying to land a click back on the first vertex.
 		step("close the ring",
 			chromedp.KeyEvent("\r"),
-			chromedp.Poll(`document.getElementById("region_geojson").value !== ""`, nil),
-			chromedp.Text(`#region-area-status`, &status, chromedp.ByQuery),
-			chromedp.Value(`#region_geojson`, &geojson, chromedp.ByQuery)),
+			chromedp.Poll[chromedp.Void](`document.getElementById("region_geojson").value !== ""`),
+			into(chromedp.Text(chromedp.CSS(`#region-area-status`)), &status),
+			into(chromedp.Value(chromedp.CSS(`#region_geojson`)), &geojson)),
 	); err != nil {
 		t.Fatalf("drawing the polygon: %v", err)
 	}
@@ -540,10 +538,10 @@ func TestE2ERegionAreaDrawsAPolygon(t *testing.T) {
 	}
 
 	// Saving persists what was drawn, which is the whole point of the workspace.
-	if err := chromedp.Run(bctx,
+	if err := chromedp.Do(bctx,
 		step("save the drawn area",
-			chromedp.Click(`[data-testid="save-area"]`, chromedp.ByQuery),
-			chromedp.WaitVisible(`[data-testid="config-region-row"]`, chromedp.ByQuery)),
+			chromedp.Click(chromedp.CSS(`[data-testid="save-area"]`)),
+			chromedp.WaitVisible(chromedp.CSS(`[data-testid="config-region-row"]`))),
 	); err != nil {
 		t.Fatalf("saving the drawn area: %v", err)
 	}
@@ -596,30 +594,30 @@ func TestE2ERegionAreaDrawsAConcaveArea(t *testing.T) {
 		X float64 `json:"x"`
 		Y float64 `json:"y"`
 	}
-	mapOrigin := chromedp.Tasks{
+	mapOrigin := chromedp.Steps(
 		// Instant: the page scrolls smoothly by default, and an origin read
 		// mid-scroll is as stale as one read before it.
-		chromedp.Evaluate(`(function () {
+		chromedp.Evaluate[chromedp.Void](`(function () {
 			document.getElementById("region-map").scrollIntoView({ block: "start", behavior: "instant" });
 			return true;
-		})()`, nil),
-		chromedp.Evaluate(`(function () {
+		})()`),
+		evalInto(`(function () {
 			var r = document.getElementById("region-map").getBoundingClientRect();
 			return { x: r.left, y: r.top };
 		})()`, &origin),
-	}
+	)
 
 	areaURL := srv.appURL + "/orgs/" + org.Slug + "/config/regions/" + strconv.FormatInt(rid, 10) + "/area"
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		// Slow on purpose: the map loads its basemap from CARTO.
 		stepWithin("open the area page", mapLoadTimeout,
 			chromedp.Navigate(areaURL),
 			mapReady("region-map", "siblings-fill")),
 		step("pick the polygon tool",
-			chromedp.Click(`[data-testid="region-draw-polygon"]`, chromedp.ByQuery),
+			chromedp.Click(chromedp.CSS(`[data-testid="region-draw-polygon"]`)),
 			mapOrigin),
 	); err != nil {
 		t.Fatalf("browser run against %s: %v", areaURL, err)
@@ -632,9 +630,9 @@ func TestE2ERegionAreaDrawsAConcaveArea(t *testing.T) {
 	}
 	for i, c := range concave {
 		var ring int
-		if err := chromedp.Run(bctx, step("click corner "+strconv.Itoa(i+1),
+		if err := chromedp.Do(bctx, step("click corner "+strconv.Itoa(i+1),
 			clickCorner(origin.X+c.dx, origin.Y+c.dy),
-			chromedp.Evaluate(ringLength, &ring)),
+			evalInto(ringLength, &ring)),
 		); err != nil {
 			t.Fatalf("corner %d: %v", i+1, err)
 		}
@@ -647,11 +645,11 @@ func TestE2ERegionAreaDrawsAConcaveArea(t *testing.T) {
 	}
 
 	var status, geojson string
-	if err := chromedp.Run(bctx, step("close the concave outline",
+	if err := chromedp.Do(bctx, step("close the concave outline",
 		chromedp.KeyEvent("\r"),
-		chromedp.Poll(`document.getElementById("region_geojson").value !== ""`, nil),
-		chromedp.Text(`#region-area-status`, &status, chromedp.ByQuery),
-		chromedp.Value(`#region_geojson`, &geojson, chromedp.ByQuery)),
+		chromedp.Poll[chromedp.Void](`document.getElementById("region_geojson").value !== ""`),
+		into(chromedp.Text(chromedp.CSS(`#region-area-status`)), &status),
+		into(chromedp.Value(chromedp.CSS(`#region_geojson`)), &geojson)),
 	); err != nil {
 		t.Fatalf("finishing the concave outline: %v", err)
 	}
@@ -664,28 +662,28 @@ func TestE2ERegionAreaDrawsAConcaveArea(t *testing.T) {
 	}
 
 	// Now a genuinely self-intersecting outline: clear, then draw a bowtie.
-	if err := chromedp.Run(bctx, step("clear the area",
-		chromedp.Click(`#region-area-clear`, chromedp.ByQuery),
+	if err := chromedp.Do(bctx, step("clear the area",
+		chromedp.Click(chromedp.CSS(`#region-area-clear`)),
 		mapOrigin),
 	); err != nil {
 		t.Fatalf("clearing before the crossed outline: %v", err)
 	}
 	// Every corner lands: the crossing is only judged when the outline is closed.
 	for _, c := range []struct{ dx, dy float64 }{{120, 80}, {330, 80}, {120, 220}, {330, 220}} {
-		if err := chromedp.Run(bctx, step("click a crossed corner",
+		if err := chromedp.Do(bctx, step("click a crossed corner",
 			clickCorner(origin.X+c.dx, origin.Y+c.dy)),
 		); err != nil {
 			t.Fatalf("crossed outline: %v", err)
 		}
 	}
 	var crossedStatus, crossedValue string
-	if err := chromedp.Run(bctx, step("close the crossed outline",
+	if err := chromedp.Do(bctx, step("close the crossed outline",
 		chromedp.KeyEvent("\r"),
 		// Refused (the status says why) or, if the bug is back, accepted.
 		pageSettles(`document.getElementById("region-area-status").textContent.indexOf("cross") !== -1 ||
 			document.getElementById("region_geojson").value !== ""`),
-		chromedp.Text(`#region-area-status`, &crossedStatus, chromedp.ByQuery),
-		chromedp.Value(`#region_geojson`, &crossedValue, chromedp.ByQuery)),
+		into(chromedp.Text(chromedp.CSS(`#region-area-status`)), &crossedStatus),
+		into(chromedp.Value(chromedp.CSS(`#region_geojson`)), &crossedValue)),
 	); err != nil {
 		t.Fatalf("finishing the crossed outline: %v", err)
 	}
@@ -734,40 +732,40 @@ func TestE2ERegionAreaVertexSpacing(t *testing.T) {
 		Y float64 `json:"y"`
 	}
 	areaURL := srv.appURL + "/orgs/" + org.Slug + "/config/regions/" + strconv.FormatInt(rid, 10) + "/area"
-	startDrawing := chromedp.Tasks{
+	startDrawing := chromedp.Steps(
 		// Slow on purpose: the map loads its basemap from CARTO.
 		stepWithin("open the area page", mapLoadTimeout,
 			chromedp.Navigate(areaURL),
 			mapReady("region-map", "siblings-fill")),
 		step("pick the polygon tool",
-			chromedp.Click(`[data-testid="region-draw-polygon"]`, chromedp.ByQuery),
+			chromedp.Click(chromedp.CSS(`[data-testid="region-draw-polygon"]`)),
 			// Instant, as in TestE2ERegionAreaDrawsAConcaveArea's mapOrigin.
-			chromedp.Evaluate(`(function () {
+			chromedp.Evaluate[chromedp.Void](`(function () {
 				document.getElementById("region-map").scrollIntoView({ block: "start", behavior: "instant" });
 				return true;
-			})()`, nil),
-			chromedp.Evaluate(`(function () {
+			})()`),
+			evalInto(`(function () {
 				var r = document.getElementById("region-map").getBoundingClientRect();
 				return { x: r.left, y: r.top };
 			})()`, &origin)),
-	}
+	)
 
 	// Detail: a staircase whose corners are ~14px apart — well inside the old 40px
 	// floor. Every click must land.
 	const gap = 10.0
 	var ring int
-	if err := chromedp.Run(bctx,
-		network.Enable(),
-		cdplog.Enable(),
+	if err := chromedp.Do(bctx,
+		networkEnable(),
+		logEnable(),
 		setSessionCookie(cookie),
 		startDrawing,
 	); err != nil {
 		t.Fatalf("browser run against %s: %v", areaURL, err)
 	}
 	for i := range 5 {
-		if err := chromedp.Run(bctx, step("click close-spaced corner "+strconv.Itoa(i+1),
+		if err := chromedp.Do(bctx, step("click close-spaced corner "+strconv.Itoa(i+1),
 			clickCorner(origin.X+150+float64(i)*gap, origin.Y+150+float64(i%2)*gap),
-			chromedp.Evaluate(ringLength, &ring)),
+			evalInto(ringLength, &ring)),
 		); err != nil {
 			t.Fatalf("close-spaced corner %d: %v", i+1, err)
 		}
@@ -785,7 +783,7 @@ func TestE2ERegionAreaVertexSpacing(t *testing.T) {
 		Mode   string `json:"mode"`
 		Filled bool   `json:"filled"`
 	}
-	if err := chromedp.Run(bctx,
+	if err := chromedp.Do(bctx,
 		startDrawing,
 		step("draw three corners and click the first again",
 			clickCorner(origin.X+150, origin.Y+150),
@@ -795,7 +793,7 @@ func TestE2ERegionAreaVertexSpacing(t *testing.T) {
 			// Closed and handed to the edit tool — or, if the target is too small,
 			// still drawing, which the check below reports.
 			pageSettles(`window.MESHTENDER_MAPS["region-map"].draw.getMode() === "select"`),
-			chromedp.Evaluate(`(function () {
+			evalInto(`(function () {
 				var e = window.MESHTENDER_MAPS["region-map"];
 				return { mode: e.draw.getMode(),
 				         filled: document.getElementById("region_geojson").value !== "" };
@@ -822,16 +820,17 @@ const ringLength = `(function () {
 // take the corner (grow past its length before the click). Drawing validates
 // only when the outline is closed, so every corner click should land; one that
 // doesn't is caught by the caller's ring-length check.
-func clickCorner(x, y float64) chromedp.Action {
-	return chromedp.ActionFunc(func(ctx context.Context) error {
-		var before int
-		if err := chromedp.Evaluate(ringLength, &before).Do(ctx); err != nil {
+func clickCorner(x, y float64) action {
+	return chromedp.Func(func(ctx context.Context, t *chromedp.Target) error {
+		before, err := chromedp.Evaluate[int](ringLength)(ctx, t)
+		if err != nil {
 			return err
 		}
-		if err := chromedp.MouseClickXY(x, y).Do(ctx); err != nil {
+		if _, err := chromedp.MouseClickXY(x, y)(ctx, t); err != nil {
 			return err
 		}
-		return pageSettles(ringLength + " > " + strconv.Itoa(before)).Do(ctx)
+		_, err = pageSettles(ringLength+" > "+strconv.Itoa(before))(ctx, t)
+		return err
 	})
 }
 
@@ -840,9 +839,9 @@ func clickCorner(x, y float64) chromedp.Action {
 // within a frame or two, so this is a wait for the page, not a tolerance: the
 // assertion after it reports what went wrong in its own words (a swallowed
 // corner, a silent refusal), which a bare timeout wouldn't.
-func pageSettles(cond string) chromedp.Action {
-	return chromedp.ActionFunc(func(ctx context.Context) error {
-		err := chromedp.Poll(cond, nil, chromedp.WithPollingTimeout(settleWithin)).Do(ctx)
+func pageSettles(cond string) action {
+	return chromedp.Func(func(ctx context.Context, t *chromedp.Target) error {
+		_, err := chromedp.Poll[chromedp.Void](cond, chromedp.WithPollingTimeout(settleWithin))(ctx, t)
 		if errors.Is(err, chromedp.ErrPollingTimeout) {
 			return nil
 		}
