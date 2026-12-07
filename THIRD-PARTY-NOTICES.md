@@ -1400,7 +1400,7 @@ Redistributed in compiled form. Their notices are reproduced here.
 - **filippo.io/edwards25519** v1.2.0 — BSD-3-Clause  
   Copyright (c) 2009 The Go Authors. All rights reserved.  
   copyright notice, this list of conditions and the following disclaimer
-- **github.com/alexedwards/scs/pgxstore** v0.0.0-20251002162104-209de6e426de — MIT  
+- **github.com/alexedwards/scs/pgxstore** v0.0.0-20261119174900-ed2e92329119 — MIT  
   Copyright (c) 2016 Alex Edwards
 - **github.com/alexedwards/scs/v2** v2.9.0 — MIT  
   Copyright (c) 2016 Alex Edwards
@@ -1410,13 +1410,13 @@ Redistributed in compiled form. Their notices are reproduced here.
   copyright notice, this list of conditions and the following disclaimer
 - **github.com/aymerick/douceur** v0.2.0 — MIT  
   Copyright (c) 2015 Aymerick JEHANNE
-- **github.com/brianvoe/gofakeit/v7** v7.18.7 — MIT  
+- **github.com/brianvoe/gofakeit/v7** v7.18.11 — MIT  
   COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER  
   Copyright (c) [year] [fullname]
-- **github.com/coder/websocket** v1.8.15 — ISC  
+- **github.com/coder/websocket** v1.8.16 — ISC  
   Copyright (c) 2025 Coder  
   copyright notice and this permission notice appear in all copies.
-- **github.com/eclipse/paho.mqtt.golang** v1.5.1 — BSD-3-Clause  
+- **github.com/eclipse/paho.mqtt.golang** v1.5.2 — BSD-3-Clause  
   Copyright (c) 2007, Eclipse Foundation, Inc. and its licensors.
 - **github.com/fxamacker/cbor/v2** v2.10.0 — MIT  
   Copyright (c) 2019-present Faye Amacker
@@ -1469,15 +1469,10 @@ Redistributed in compiled form. Their notices are reproduced here.
   Copyright (c) 2019 the contributors.
 - **github.com/philhofer/fwd** v1.2.1 — MIT  
   Copyright (c) 2014-2015, Philip Hofer
-- **github.com/pressly/goose/v3** v3.30.1 — MIT  
+- **github.com/pressly/goose/v3** v3.30.2 — MIT  
   COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
 - **github.com/resend/resend-go/v3** v3.17.0 — MIT  
   Copyright (c) 2023 Derich Pacheco
-- **github.com/sethvargo/go-retry** v0.5.0 — Apache-2.0  
-  (c) You must retain, in the Source form of any Derivative Works  
-  Copyright [yyyy] [name of copyright owner]  
-  copyright license to reproduce, prepare Derivative Works of,  
-  copyright notice that is included in or attached to the work
 - **github.com/skip2/go-qrcode** v0.0.0-20200617195104-da1b6568686e — MIT  
   Copyright (c) 2014 Tom Harwood
 - **github.com/tinylib/msgp** v1.6.5 — MIT  
@@ -1488,10 +1483,10 @@ Redistributed in compiled form. Their notices are reproduced here.
   Copyright (c) 2019 Yusuke Inuzuka
 - **go.uber.org/multierr** v1.11.0 — MIT  
   Copyright (c) 2017-2021 Uber Technologies, Inc.
-- **golang.org/x/crypto** v0.59.0 — BSD-3-Clause  
+- **golang.org/x/crypto** v0.60.0 — BSD-3-Clause  
   Copyright 2009 The Go Authors.  
   copyright notice, this list of conditions and the following disclaimer
-- **golang.org/x/net** v0.62.0 — BSD-3-Clause  
+- **golang.org/x/net** v0.63.0 — BSD-3-Clause  
   Copyright 2009 The Go Authors.  
   copyright notice, this list of conditions and the following disclaimer
 - **golang.org/x/sync** v0.25.0 — BSD-3-Clause  
