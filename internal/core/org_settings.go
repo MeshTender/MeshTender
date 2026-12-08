@@ -11,6 +11,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/MeshTender/MeshTender/internal/ingest"
+	"github.com/MeshTender/MeshTender/internal/relay"
 	"github.com/MeshTender/MeshTender/internal/store"
 	"github.com/MeshTender/MeshTender/internal/web"
 )
@@ -105,7 +106,11 @@ func (s *Handlers) pageObserver(w http.ResponseWriter, r *http.Request) {
 		s.ServerError(w, r, "Couldn't load the observer.", err)
 		return
 	}
-	s.renderSettings(w, r, org, "mqtt", map[string]any{"ObserverEdit": o, "From": string(observerFilter(r.URL.Query().Get("from")))})
+	s.renderSettings(w, r, org, "mqtt", map[string]any{
+		"ObserverEdit":  o,
+		"From":          string(observerFilter(r.URL.Query().Get("from"))),
+		"RelayVersions": relay.Versions,
+	})
 }
 
 func (s *Handlers) pageNewNet(w http.ResponseWriter, r *http.Request) {

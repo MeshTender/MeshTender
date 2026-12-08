@@ -358,6 +358,7 @@
           {{else if .LastSeenAt}}<span class="badge bg-secondary-lt ms-1">Offline</span>
           {{else}}<span class="badge bg-yellow-lt ms-1" title="No message from this observer has reached MeshTender since it was registered">Not heard yet</span>{{end}}
           {{with .IATA}}<span class="badge bg-blue-lt ms-1" title="Region code from the observer's MQTT topic">{{.}}</span>{{end}}
+          {{with .RelayVersion}}<span class="badge bg-azure-lt ms-1" title="MeshTender can send packets through this observer, using the relay protocol set here" data-testid="observer-relay">Relay v{{.}}</span>{{end}}
         </div>
         <div class="text-secondary font-monospace small text-truncate">{{.PublicKeyHex}}</div>
         <div class="text-secondary small">
@@ -416,6 +417,15 @@
     <label class="form-label" for="observer-name">Name</label>
     <input type="text" id="observer-name" name="name" class="form-control" maxlength="64" required autofocus value="{{.Name}}">
     {{if not .Approved}}<div class="form-hint">The name the observer reports for itself. Once approved, the name you give it here stays.</div>{{end}}
+  </div>
+  <div class="mb-3">
+    <label class="form-label" for="observer-relay-protocol">MeshTender relaying</label>
+    {{$current := .RelayVersion}}
+    <select id="observer-relay-protocol" name="relay_protocol" class="form-select" data-testid="observer-relay-protocol">
+      <option value="">Detect from firmware</option>
+      {{range $.RelayVersions}}<option value="{{.}}"{{if eq . $current}} selected{{end}}>Protocol v{{.}}</option>{{end}}
+    </select>
+    <div class="form-hint">{{if .ReportsRelayFirmware}}This observer runs MeshTender's firmware, so MeshTender can already send packets through it.{{else}}Observers running MeshTender's firmware are detected automatically. If this observer runs other software that supports MeshTender relaying, choose the protocol version it speaks.{{end}}</div>
   </div>
   <div class="btn-list">
     <button type="submit" class="btn btn-primary" data-testid="observer-approve-submit">{{if .Approved}}Save{{else}}Approve{{end}}</button>

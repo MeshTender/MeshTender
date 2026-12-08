@@ -24,6 +24,10 @@ import (
 // Version is the TX frame protocol version.
 const Version = 1
 
+// Versions are the protocol versions MeshTender can speak, which an org admin
+// may set by hand for an observer that doesn't run MeshTender's firmware.
+var Versions = []int{Version}
+
 // MaxPacketLen is the longest MeshCore packet a frame can carry
 // (MAX_TRANS_UNIT).
 const MaxPacketLen = 255

@@ -92,10 +92,11 @@ func newRelayHarness(t *testing.T, approve bool) *relayHarness {
 		if err != nil {
 			t.Fatal(err)
 		}
-		h.orgID = org.ID
 		if err := st.CreateOrgObserver(ctx, org.ID, "Roof", h.observer.String(), user.ID); err != nil {
 			t.Fatal(err)
 		}
+		h.orgID = org.ID
+		h.setRelayProtocol(&relayV1) // other software that speaks protocol v1
 		sealed, err := secretbox.Seal(testMasterKey, []byte("s3cret"))
 		if err != nil {
 			t.Fatal(err)
@@ -106,6 +107,22 @@ func newRelayHarness(t *testing.T, approve bool) *relayHarness {
 		}
 	}
 	return h
+}
+
+// relayV1 is relay protocol v1, for setRelayProtocol.
+var relayV1 = relay.Version
+
+// setRelayProtocol sets the relay protocol the org says the observer speaks
+// (nil: detect it from the firmware).
+func (h *relayHarness) setRelayProtocol(protocol *int) {
+	h.t.Helper()
+	list, err := h.st.ListOrgObservers(h.ctx, h.orgID, store.ObserversApproved)
+	if err != nil || len(list) != 1 {
+		h.t.Fatalf("observers: %v, %v", list, err)
+	}
+	if err := h.st.ApproveOrgObserver(h.ctx, h.orgID, list[0].ID, list[0].Name, protocol, h.user.ID); err != nil {
+		h.t.Fatal(err)
+	}
 }
 
 // dial opens the console WebSocket through the observer and says the page is
@@ -267,6 +284,21 @@ func TestConsoleRelayRefusedObserver(t *testing.T) {
 	}
 }
 
+// An approved observer that neither runs MeshTender's firmware nor has a
+// protocol set isn't offered, so the console doesn't take it from ?via= either.
+func TestConsoleRelayRefusesAnObserverThatCantRelay(t *testing.T) {
+	t.Parallel()
+	h := newRelayHarness(t, true)
+	h.setRelayProtocol(nil)
+	ws := h.dial()
+	if _, msg := readUntil(t, ws, "error"); !strings.Contains(msg, "organization you administer") {
+		t.Fatalf("error = %q", msg)
+	}
+	if n := h.broker.Live(); n != 0 {
+		t.Errorf("%d broker connections, want none", n)
+	}
+}
+
 func TestConsoleRelayShowsTheObserversRefusal(t *testing.T) {
 	t.Parallel()
 	h := newRelayHarness(t, true)
@@ -336,9 +368,15 @@ func TestConfigureOffersRelayObservers(t *testing.T) {
 	h := newRelayHarness(t, true)
 	option := `<option value="observer:` + h.observer.String() + `"`
 
-	// Approved, with a broker, but not running MeshTender's firmware.
+	// Approved, with a broker, and the org says it speaks protocol v1.
+	if page := h.page(""); !strings.Contains(page, option+`>Roof (Relay Org)</option>`) {
+		t.Fatal("the observer with a relay protocol set isn't offered")
+	}
+
+	// Without that, nor MeshTender's firmware, it can't relay.
+	h.setRelayProtocol(nil)
 	if page := h.page(""); strings.Contains(page, option) || strings.Contains(page, `<optgroup label="Observers">`) {
-		t.Fatal("offered an observer without MeshTender's firmware")
+		t.Fatal("offered an observer without MeshTender's firmware or a relay protocol")
 	}
 
 	status := &observe.Status{FirmwareVersion: "v1.18.0.4313-meshtender-6626f0c8"}

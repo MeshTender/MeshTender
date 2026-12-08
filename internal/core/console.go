@@ -424,7 +424,7 @@ func (s *Handlers) wsConsole(w http.ResponseWriter, r *http.Request) {
 		cr, err = s.dialConsoleRelay(ctx, uid, viaKey, debug, func(raw []byte) { tracker.feed(raw, "") }, bridge)
 		switch {
 		case errors.Is(err, errRelayNotAllowed):
-			_ = bridge.Status("error", "You can only send through an observer that an organization you administer has approved, and that organization needs an MQTT broker set up.")
+			_ = bridge.Status("error", "You can only send through an observer that an organization you administer has approved and that can relay for MeshTender, and that organization needs an MQTT broker set up.")
 			return
 		case err != nil:
 			web.LogError(r, "console: relay dial", err, "repeater_id", id)

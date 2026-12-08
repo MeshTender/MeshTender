@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/MeshTender/MeshTender/internal/ingest"
+	"github.com/MeshTender/MeshTender/internal/relay"
 	"github.com/MeshTender/MeshTender/internal/secretbox"
 	"github.com/MeshTender/MeshTender/internal/store"
 	"github.com/MeshTender/MeshTender/internal/web"
@@ -226,20 +228,42 @@ func (s *Handlers) finishObserverAction(w http.ResponseWriter, r *http.Request, 
 }
 
 // handleApproveOrgObserver approves an observer under the given name, or
-// renames an approved one.
+// renames an approved one, and sets the relay protocol it speaks.
 func (s *Handlers) handleApproveOrgObserver(w http.ResponseWriter, r *http.Request) {
 	id, oid, ok := s.orgObserverAction(w, r)
 	if !ok {
 		return
 	}
+	fail := func(msg string) {
+		page := mqttURL(r) + "/observers/" + strconv.FormatInt(oid, 10) + "?from=" + string(observerFilter(r.FormValue("from")))
+		web.RedirectErr(w, r, page, msg)
+	}
 	name := strings.TrimSpace(r.FormValue("name"))
 	if name == "" || utf8.RuneCountInString(name) > maxCompanionName {
-		page := mqttURL(r) + "/observers/" + strconv.FormatInt(oid, 10) + "?from=" + string(observerFilter(r.FormValue("from")))
-		web.RedirectErr(w, r, page, "Give the observer a name (up to 64 characters).")
+		fail("Give the observer a name (up to 64 characters).")
 		return
 	}
-	err := s.Store.ApproveOrgObserver(r.Context(), id, oid, name, s.Auth.CurrentUserID(r.Context()))
+	protocol, ok := parseRelayProtocol(r.FormValue("relay_protocol"))
+	if !ok {
+		fail("Choose a relay protocol from the list.")
+		return
+	}
+	err := s.Store.ApproveOrgObserver(r.Context(), id, oid, name, protocol, s.Auth.CurrentUserID(r.Context()))
 	s.finishObserverAction(w, r, err, "Couldn't approve the observer.")
+}
+
+// parseRelayProtocol reads the observer form's relay protocol: blank means
+// detect it from the firmware (nil); otherwise it must be one of
+// relay.Versions.
+func parseRelayProtocol(raw string) (*int, bool) {
+	if raw == "" {
+		return nil, true
+	}
+	v, err := strconv.Atoi(raw)
+	if err != nil || !slices.Contains(relay.Versions, v) {
+		return nil, false
+	}
+	return &v, true
 }
 
 func (s *Handlers) handleUnapproveOrgObserver(w http.ResponseWriter, r *http.Request) {

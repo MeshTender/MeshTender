@@ -440,6 +440,42 @@ func TestObserverApproval(t *testing.T) {
 	if ok, _ := st.IsOrgObserver(ctx, org.ID, pickle); !ok {
 		t.Fatal("approved observer doesn't count")
 	}
+	relayProtocol := func() *int {
+		t.Helper()
+		o, err := st.GetOrgObserver(ctx, org.ID, list[0].ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return o.RelayProtocol
+	}
+	if p := relayProtocol(); p != nil {
+		t.Fatalf("relay protocol = %d without one chosen", *p)
+	}
+
+	// The edit page offers the relay protocol; setting one shows on the list.
+	if body := getBody(t, ts, h.app, approvePage, adminSess); !strings.Contains(body, `data-testid="observer-relay-protocol"`) || !strings.Contains(body, `<option value="1">Protocol v1</option>`) {
+		t.Error("edit page lacks the relay protocol choice")
+	}
+	redirectTo(t, post(t, ts, h.app, base+"/observers/"+oid, url.Values{"name": {"Pickle's roof"}, "relay_protocol": {"1"}}, adminSess), base+"/settings/mqtt")
+	if p := relayProtocol(); p == nil || *p != 1 {
+		t.Fatalf("relay protocol = %v, want 1", p)
+	}
+	if body := getBody(t, ts, h.app, approvePage, adminSess); !strings.Contains(body, `<option value="1" selected>Protocol v1</option>`) {
+		t.Error("edit page doesn't show the chosen protocol")
+	}
+	shows("", []string{`data-testid="observer-relay"`}, nil)
+	for _, bad := range []string{"9", "x", "-1"} {
+		if q := redirectTo(t, post(t, ts, h.app, base+"/observers/"+oid, url.Values{"name": {"Pickle's roof"}, "relay_protocol": {bad}}, adminSess), approvePage); q.Get("error") == "" {
+			t.Errorf("relay protocol %q accepted", bad)
+		}
+	}
+	if p := relayProtocol(); p == nil || *p != 1 {
+		t.Fatalf("a refused protocol changed it to %v", p)
+	}
+	redirectTo(t, post(t, ts, h.app, base+"/observers/"+oid, url.Values{"name": {"Pickle's roof"}, "relay_protocol": {""}}, adminSess), base+"/settings/mqtt")
+	if p := relayProtocol(); p != nil {
+		t.Fatalf("relay protocol = %d after choosing to detect it", *p)
+	}
 	shows("", []string{"Pickle&#39;s roof", `data-testid="observer-count-approved">2<`, `data-testid="observer-count-unapproved">0<`}, nil)
 
 	redirectTo(t, post(t, ts, h.app, base+"/observers/"+oid+"/unapprove", url.Values{"from": {"bogus"}}, adminSess), base+"/settings/mqtt")

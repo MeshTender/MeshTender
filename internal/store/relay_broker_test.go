@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"testing"
@@ -44,6 +45,8 @@ func TestRelayBroker(t *testing.T) {
 	if err := st.UpsertOrgBroker(ctx, broker, []byte("sealed"), false, admin); err != nil {
 		t.Fatal(err)
 	}
+	wantNone("an observer that can't relay", admin)
+	setRelayProtocol(t, st, ctx, org, observer, &relayV1, admin)
 	if id, err := relayOrg(admin); err != nil || id != org {
 		t.Fatalf("admin: org %d, err %v; want %d", id, err, org)
 	}
@@ -72,6 +75,15 @@ func TestRelayBroker(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := st.TouchObserver(ctx, second, observer, now); err != nil {
+		t.Fatal(err)
+	}
+	// The second org hasn't said the observer can relay, so it's never picked.
+	if id, err := relayOrg(admin); err != nil || id != org {
+		t.Fatalf("two orgs, one relaying: org %d, err %v; want %d", id, err, org)
+	}
+	// MeshTender's firmware qualifies it everywhere it's approved.
+	status := &observe.Status{FirmwareVersion: "v1.18.0.4313-meshtender-6626f0c8"}
+	if err := st.ReportObserver(ctx, second, observer, "BUF", now, status); err != nil {
 		t.Fatal(err)
 	}
 	if id, err := relayOrg(admin); err != nil || id != second {
@@ -120,7 +132,10 @@ func TestListRelayObservers(t *testing.T) {
 	}
 	add(org, "Older", 1, "v1.18.0.4313-meshtender-6626f0c8", now.Add(-time.Hour))
 	add(org, "Newer", 2, "v1.18.0.4313-meshtender-6626f0c8", now)
-	add(org, "Upstream", 3, "v1.18.0.4300-observer-abcdef12", now)         // can't relay
+	add(org, "Upstream", 3, "v1.18.0.4300-observer-abcdef12", now) // can't relay
+	// Other software that can relay, set by hand.
+	add(org, "Hand-set", 6, "v1.18.0.4300-observer-abcdef12", now.Add(-2*time.Hour))
+	setRelayProtocol(t, st, ctx, org, testKey(6), &relayV1, admin)
 	add(noBroker, "No broker", 4, "v1.18.0.4313-meshtender-6626f0c8", now) // org has no broker
 	add(other, "Shared here", 1, "v1.18.0.4313-meshtender-6626f0c8", now)  // key 1 again, heard later
 	add(other, "Unapproved", 5, "v1.18.0.4313-meshtender-6626f0c8", now)
@@ -146,11 +161,33 @@ func TestListRelayObservers(t *testing.T) {
 		names = append(names, o.Name+"@"+o.OrgName)
 	}
 	// Key 1 appears once, from the org that heard it last.
-	want := []string{"Newer@ListRelayOrg", "Shared here@ListRelayOther"}
+	want := []string{"Newer@ListRelayOrg", "Shared here@ListRelayOther", "Hand-set@ListRelayOrg"}
 	if fmt.Sprint(names) != fmt.Sprint(want) {
 		t.Fatalf("relay observers = %q, want %q", names, want)
 	}
 	if got, err := st.ListRelayObservers(ctx, member); err != nil || len(got) != 0 {
 		t.Fatalf("plain member: %v, %v; want none", got, err)
 	}
+}
+
+// relayV1 is protocol v1, for setRelayProtocol.
+var relayV1 = 1
+
+// setRelayProtocol approves the org's observer with key under its current name,
+// with the given relay protocol (nil: detect from firmware), as the user by.
+func setRelayProtocol(t *testing.T, st *Store, ctx context.Context, orgID int64, key string, protocol *int, by int64) {
+	t.Helper()
+	list, err := st.ListOrgObservers(ctx, orgID, ObserversAll)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, o := range list {
+		if o.PublicKeyHex == key {
+			if err := st.ApproveOrgObserver(ctx, orgID, o.ID, o.Name, protocol, by); err != nil {
+				t.Fatal(err)
+			}
+			return
+		}
+	}
+	t.Fatalf("org %d has no observer %s", orgID, key)
 }

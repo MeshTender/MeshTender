@@ -115,4 +115,4 @@ const relayLostMessage = "Lost the connection to the observer's MQTT broker. Con
 
 // relayNoReplyHint is added when nothing came back through the observer at
 // all: not a reply, and not even the observer's verdict on a frame.
-const relayNoReplyHint = "The observer never answered, so it may not be listening for MeshTender on this broker. Check that relaying is turned on for this broker's slot on the observer (set mqttN.meshtender on) and that the broker lets it subscribe to its meshtender/v1/…/tx topic."
+const relayNoReplyHint = "The observer never answered, so it may not be listening for MeshTender on this broker. If it runs MeshTender's firmware, check that relaying is turned on for this broker's slot (set mqttN.meshtender on). Either way, check that the broker lets it subscribe to its meshtender/v1/…/tx topic."

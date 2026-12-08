@@ -248,7 +248,7 @@ func TestIngesterDiscoversObservers(t *testing.T) {
 		t.Fatalf("an unapproved observer's advert counted: %+v", got)
 	}
 
-	if err := st.ApproveOrgObserver(ctx, f.org, list[0].ID, "Pickle", f.owner); err != nil {
+	if err := st.ApproveOrgObserver(ctx, f.org, list[0].ID, "Pickle", nil, f.owner); err != nil {
 		t.Fatal(err)
 	}
 	in.Handle(ctx, packetMsg(f.org, newcomer, advert, now))

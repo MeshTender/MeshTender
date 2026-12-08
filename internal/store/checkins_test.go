@@ -230,11 +230,22 @@ func TestObserverDiscoveryAndApproval(t *testing.T) {
 	}
 
 	// Approval names it and makes it count; later reports don't rename it.
-	if err := st.ApproveOrgObserver(ctx, other, o.ID, "Mine", admin); !errors.Is(err, ErrNotFound) {
+	if err := st.ApproveOrgObserver(ctx, other, o.ID, "Mine", nil, admin); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("cross-org approve: %v", err)
 	}
-	if err := st.ApproveOrgObserver(ctx, org, o.ID, "Pickle's roof", admin); err != nil {
+	v1 := 1
+	if err := st.ApproveOrgObserver(ctx, org, o.ID, "Pickle's roof", &v1, admin); err != nil {
 		t.Fatal(err)
+	}
+	if got, err := st.GetOrgObserver(ctx, org, o.ID); err != nil || got.RelayProtocol == nil || *got.RelayProtocol != 1 {
+		t.Fatalf("relay protocol after approving with v1 = %+v, %v", got, err)
+	}
+	// Saving again with none goes back to detecting it from the firmware.
+	if err := st.ApproveOrgObserver(ctx, org, o.ID, "Pickle's roof", nil, admin); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := st.GetOrgObserver(ctx, org, o.ID); err != nil || got.RelayProtocol != nil {
+		t.Fatalf("relay protocol after clearing = %+v, %v", got, err)
 	}
 	_ = st.ReportObserver(ctx, org, testKey(1), "BUF", now.Add(3*time.Minute), &observe.Status{Name: "Renamed"})
 	if ok, _ := st.IsOrgObserver(ctx, org, testKey(1)); !ok {
