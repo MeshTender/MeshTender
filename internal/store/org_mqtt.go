@@ -163,7 +163,7 @@ const maxRelayObservers = 50
 
 // ListRelayObservers returns the observers the user can send packets through,
 // the ones RelayBroker accepts, once each (from the org that heard it most
-// recently), most recently heard first.
+// recently), by name for the console's picker.
 func (s *Store) ListRelayObservers(ctx context.Context, userID int64) ([]RelayObserver, error) {
 	rows, err := s.pool.Query(ctx, `
 		SELECT public_key_hex, name, org_name, last_seen_at FROM (
@@ -172,7 +172,7 @@ func (s *Store) ListRelayObservers(ctx context.Context, userID int64) ([]RelayOb
 		relayObserversFrom+`
 			ORDER BY o.public_key_hex, o.last_seen_at DESC NULLS LAST, o.org_id
 		) relay
-		ORDER BY last_seen_at DESC NULLS LAST, lower(name), public_key_hex
+		ORDER BY lower(name), lower(org_name), public_key_hex
 		LIMIT $2`, userID, maxRelayObservers)
 	if err != nil {
 		return nil, fmt.Errorf("list relay observers: %w", err)

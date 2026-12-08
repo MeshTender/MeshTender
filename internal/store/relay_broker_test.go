@@ -160,8 +160,8 @@ func TestListRelayObservers(t *testing.T) {
 	for _, o := range got {
 		names = append(names, o.Name+"@"+o.OrgName)
 	}
-	// Key 1 appears once, from the org that heard it last.
-	want := []string{"Newer@ListRelayOrg", "Shared here@ListRelayOther", "Hand-set@ListRelayOrg"}
+	// Key 1 appears once, from the org that heard it last; the list is by name.
+	want := []string{"Hand-set@ListRelayOrg", "Newer@ListRelayOrg", "Shared here@ListRelayOther"}
 	if fmt.Sprint(names) != fmt.Sprint(want) {
 		t.Fatalf("relay observers = %q, want %q", names, want)
 	}
