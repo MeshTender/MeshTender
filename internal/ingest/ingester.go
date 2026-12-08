@@ -1,7 +1,7 @@
 // Package ingest connects to each org's MQTT broker, discovers the observers
 // publishing to it, and records verified adverts from registered companions
 // and repeaters, as heard by the org's approved observers, and the channel messages a running
-// net logs (see netair). The Supervisor owns the broker connections (on one
+// net logs (see netair) or the org relays (see forward). The Supervisor owns the broker connections (on one
 // elected replica); the Ingester turns each message into store writes.
 package ingest
 
@@ -14,6 +14,7 @@ import (
 
 	meshcore "github.com/OwlShack/meshcore-go"
 
+	"github.com/MeshTender/MeshTender/internal/forward"
 	"github.com/MeshTender/MeshTender/internal/mesh"
 	"github.com/MeshTender/MeshTender/internal/netair"
 	"github.com/MeshTender/MeshTender/internal/observe"
@@ -57,6 +58,8 @@ type Ingester struct {
 	// one of its own being repeated, is passed to every replica's console
 	// sessions (store.NotifyHeard). Zero turns that off.
 	Server meshcore.Identity
+	// Forward posts channel messages to the orgs' relays; nil turns that off.
+	Forward *forward.Forwarder
 
 	mu      sync.Mutex
 	touched map[touchKey]time.Time
@@ -232,16 +235,21 @@ func (in *Ingester) handleRepeaterAdvert(ctx context.Context, m Message, observe
 }
 
 // handleChannelMessage logs a channel message to each of the org's running
-// nets that logs it (netair.Log.Record decides).
+// nets that logs it (netair.Log.Record decides) and passes it to the org's
+// relays. The observer lookup waits until one of them wants it.
 func (in *Ingester) handleChannelMessage(ctx context.Context, m Message, observer string, raw []byte) {
 	logs := in.netLogs(ctx, time.Now())[m.OrgID]
-	if len(logs) == 0 || !in.isObserver(ctx, m, observer) {
+	relay := in.Forward != nil && in.Forward.Wants(ctx, m.OrgID)
+	if len(logs) == 0 && !relay || !in.isObserver(ctx, m, observer) {
 		return
 	}
 	for _, l := range logs {
 		if _, _, _, err := l.Record(ctx, in.Store, raw, m.ReceivedAt); err != nil {
 			in.Log.Warn("ingest: log channel message", "org", m.OrgID, "session", l.SessionID, "err", err)
 		}
+	}
+	if relay {
+		in.Forward.Heard(ctx, m.OrgID, raw)
 	}
 }
 

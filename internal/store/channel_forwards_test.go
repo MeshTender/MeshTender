@@ -24,7 +24,7 @@ func TestChannelForwards(t *testing.T) {
 	owner := mustUser(t, st, ctx, "fwdowner")
 	org := mustOrg(t, st, ctx, "FwdOrg", owner)
 	other := mustOrg(t, st, ctx, "FwdOther", owner)
-	wny, err := st.CreateOrgChannel(ctx, org, OrgChannel{Name: "#wny"})
+	lakeshore, err := st.CreateOrgChannel(ctx, org, OrgChannel{Name: "#lakeshore"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +48,7 @@ func TestChannelForwards(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.CreateChannelForward(ctx, org, with(hookA, &wny, false)); err != nil {
+	if _, err := st.CreateChannelForward(ctx, org, with(hookA, &lakeshore, false)); err != nil {
 		t.Errorf("a second channel on the same webhook: %v", err)
 	}
 	opsFwd, err := st.CreateChannelForward(ctx, org, with(hookB, &ops, false))
@@ -57,7 +57,7 @@ func TestChannelForwards(t *testing.T) {
 	}
 	for name, f := range map[string]ChannelForward{
 		"Public twice":  with(hookA, nil, false),
-		"channel twice": with(hookA, &wny, true),
+		"channel twice": with(hookA, &lakeshore, true),
 	} {
 		if _, err := st.CreateChannelForward(ctx, org, f); !errors.Is(err, ErrDuplicate) {
 			t.Errorf("%s = %v, want ErrDuplicate", name, err)
@@ -80,8 +80,8 @@ func TestChannelForwards(t *testing.T) {
 	if err != nil || len(list) != 3 {
 		t.Fatalf("list = %+v, %v; want 3", list, err)
 	}
-	if list[0].OrgChannelID != nil || list[1].ChannelName != "#wny" || list[2].ChannelName != "Ops" {
-		t.Errorf("list order = %q %q %q; want Public, #wny, Ops", list[0].ChannelName, list[1].ChannelName, list[2].ChannelName)
+	if list[0].OrgChannelID != nil || list[1].ChannelName != "#lakeshore" || list[2].ChannelName != "Ops" {
+		t.Errorf("list order = %q %q %q; want Public, #lakeshore, Ops", list[0].ChannelName, list[1].ChannelName, list[2].ChannelName)
 	}
 
 	// Without a new webhook the stored one stays; changing the channel to one
@@ -92,7 +92,7 @@ func TestChannelForwards(t *testing.T) {
 	if f, _ := st.GetChannelForward(ctx, org, opsFwd); string(f.WebhookSealed) != "sealed-b" || !f.ShowChannel {
 		t.Errorf("after update: %+v; want the webhook kept", f)
 	}
-	if err := st.UpdateChannelForward(ctx, org, public, ChannelForward{OrgChannelID: &wny}); !errors.Is(err, ErrDuplicate) {
+	if err := st.UpdateChannelForward(ctx, org, public, ChannelForward{OrgChannelID: &lakeshore}); !errors.Is(err, ErrDuplicate) {
 		t.Errorf("update onto a duplicate = %v, want ErrDuplicate", err)
 	}
 	if err := st.UpdateChannelForward(ctx, other, opsFwd, ChannelForward{}); !errors.Is(err, ErrNotFound) {

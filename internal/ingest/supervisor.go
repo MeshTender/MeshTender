@@ -14,6 +14,7 @@ import (
 	meshcore "github.com/OwlShack/meshcore-go"
 	mqtt "github.com/eclipse/paho.mqtt.golang"
 
+	"github.com/MeshTender/MeshTender/internal/forward"
 	"github.com/MeshTender/MeshTender/internal/secretbox"
 	"github.com/MeshTender/MeshTender/internal/store"
 )
@@ -51,6 +52,9 @@ type Supervisor struct {
 	// Server is MeshTender's identity, for passing on what observers hear of
 	// its packets and replies (Ingester.Server). Zero turns that off.
 	Server meshcore.Identity
+	// Forward posts channel messages to the orgs' relays (Ingester.Forward);
+	// nil turns that off.
+	Forward *forward.Forwarder
 
 	ingester *Ingester
 	queue    chan Message
@@ -65,12 +69,16 @@ func NewSupervisor(st *store.Store, masterKey [32]byte, log *slog.Logger) *Super
 		Log:            log,
 		Dialer:         NewDialer(),
 		ReconcileEvery: defaultReconcileEvery,
+		Forward:        forward.New(st, masterKey, log),
 	}
 }
 
 // Run blocks until ctx is done, acting as leader whenever it holds the lock.
 func (s *Supervisor) Run(ctx context.Context) {
-	s.ingester = &Ingester{Store: s.Store, MasterKey: s.MasterKey, Log: s.Log, Server: s.Server}
+	s.ingester = &Ingester{Store: s.Store, MasterKey: s.MasterKey, Log: s.Log, Server: s.Server, Forward: s.Forward}
+	if s.Forward != nil {
+		defer s.Forward.Wait() // its senders run on ctx; after the worker, below
+	}
 	s.queue = make(chan Message, queueSize)
 	var wg sync.WaitGroup
 	wg.Add(1)
