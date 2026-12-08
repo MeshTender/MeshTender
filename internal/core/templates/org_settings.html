@@ -14,6 +14,9 @@
 {{else if and (eq .Section "channels") .New}}{{template "settings-channel-new" .}}
 {{else if and (eq .Section "channels") .ChannelEdit}}{{template "settings-channel-edit" .}}
 {{else if eq .Section "channels"}}{{template "settings-channels" .}}
+{{else if and (eq .Section "relays") .New}}{{template "settings-relay-new" .}}
+{{else if and (eq .Section "relays") .RelayEdit}}{{template "settings-relay-edit" .}}
+{{else if eq .Section "relays"}}{{template "settings-relays" .}}
 {{else if eq .Section "regions"}}{{template "settings-regions" .}}
 {{else if eq .Section "profiles"}}{{template "settings-profiles" .}}
 {{else if and (eq .Section "mqtt") .New}}{{template "settings-observer-new" .}}
@@ -649,9 +652,16 @@
 {{define "settings-channels"}}
 {{template "settings-heading" (dict "Title" "Channels" "ActionURL" (and .CanAdd (printf "/orgs/%s/settings/channels/new" .Org.Slug)) "ActionLabel" "New channel" "ActionTestID" "channel-add")}}
 <p class="text-secondary">Channels members should join. The Guide lists each with its key and a QR code the MeshCore app scans; private channels only for members.{{if not .CanAdd}} This organization has the most channels it can list.{{end}}</p>
-{{if .Channels}}
 <div class="card">
   <div class="list-group list-group-flush" data-testid="channel-list">
+    {{/* Public is built in: every companion has it, with the same key, so it
+         isn't stored and can't be edited — it's listed so it can be relayed. */}}
+    <div class="list-group-item d-flex align-items-center gap-3" data-testid="channel-public">
+      <div class="flex-fill" style="min-width:0">
+        <div class="fw-bold">Public <span class="badge bg-secondary-lt ms-1">Built in</span></div>
+        <div class="text-secondary small">Every companion already has this channel, and its key is the same everywhere, so it can't be edited or deleted. It's listed here so you can <a href="/orgs/{{.Org.Slug}}/settings/relays">relay</a> it.</div>
+      </div>
+    </div>
     {{range .Channels}}
     <div class="list-group-item d-flex align-items-center gap-3" data-testid="channel-row">
       <div class="flex-fill" style="min-width:0">
@@ -660,15 +670,12 @@
       </div>
       <div class="btn-list flex-shrink-0 flex-nowrap">
         <a class="btn btn-sm" href="/orgs/{{$.Org.Slug}}/settings/channels/{{.ID}}" data-testid="channel-edit">Edit</a>
-        {{template "settings-delete" (dict "Action" (printf "/orgs/%s/channels/%d/delete" $.Org.Slug .ID) "Confirm" (printf "Delete %s from the Guide?" .Name) "Label" (printf "Delete %s" .Name) "TestID" "channel-delete")}}
+        {{template "settings-delete" (dict "Action" (printf "/orgs/%s/channels/%d/delete" $.Org.Slug .ID) "Confirm" (printf "Delete %s from the Guide? Its relays are deleted too." .Name) "Label" (printf "Delete %s" .Name) "TestID" "channel-delete")}}
       </div>
     </div>
     {{end}}
   </div>
 </div>
-{{else}}
-<div class="card"><div class="card-body text-secondary">No channels yet.</div></div>
-{{end}}
 {{end}}
 
 {{define "settings-channel-new"}}
@@ -740,6 +747,160 @@
   <label class="form-label" for="channel_note">Note <span class="text-secondary">(optional)</span></label>
   <input type="text" class="form-control" id="channel_note" name="note" value="{{.ChannelForm.Note}}" maxlength="200" placeholder="What it's for">
 </div>
+{{end}}
+
+{{/* ======== Relays: channels posted to Discord (internal/forward). ======== */}}
+{{define "settings-relays"}}
+{{template "settings-heading" (dict "Title" "Relays" "ActionURL" (and .CanAdd (printf "/orgs/%s/settings/relays/new" .Org.Slug)) "ActionLabel" "New relay" "ActionTestID" "relay-add")}}
+<p class="text-secondary">A relay posts the messages your observers hear on one of your channels to a Discord channel. Each message is posted once, however many of your observers hear it.{{if not .CanAdd}} This organization has the most relays it can have.{{end}}</p>
+{{if .NoObserver}}
+<div class="alert alert-info" role="note" data-testid="relay-no-observer">
+  {{template "icon-info-circle" "alert-icon"}}
+  <div>
+    <h3 class="alert-title">Relays need an observer</h3>
+    <div class="text-secondary">Relays post what your approved observers hear, and this organization doesn't have one yet. You can set up relays now, and they'll start once an observer is approved in <a href="/orgs/{{.Org.Slug}}/settings/mqtt">Settings › MQTT</a>.</div>
+  </div>
+</div>
+{{end}}
+{{if .Relays}}
+<div class="card">
+  <div class="list-group list-group-flush" data-testid="relay-list">
+    {{range .Relays}}
+    <div class="list-group-item d-flex align-items-center gap-3" data-testid="relay-row">
+      <div class="flex-fill" style="min-width:0">
+        <div class="fw-bold text-truncate">{{.Name}}{{if .Private}} <span class="badge bg-secondary-lt ms-1">Private</span>{{end}}{{if .FailedAt}} <span class="badge bg-orange-lt ms-1" data-testid="relay-stopped">Stopped</span>{{else if not $.NoObserver}} <span class="badge bg-green-lt ms-1">Working</span>{{end}}</div>
+        <div class="text-secondary small" data-testid="relay-summary">{{.Summary}}</div>
+        {{if .FailedAt}}<div class="text-danger-emphasis small" data-testid="relay-reason">{{.Reason}}, so nothing is being posted. Edit the relay and paste a new webhook URL.</div>{{end}}
+      </div>
+      <div class="btn-list flex-shrink-0 flex-nowrap">
+        <a class="btn btn-sm" href="/orgs/{{$.Org.Slug}}/settings/relays/{{.ID}}" data-testid="relay-edit">Edit</a>
+        {{template "settings-delete" (dict "Action" (printf "/orgs/%s/relays/%d/delete" $.Org.Slug .ID) "Confirm" (printf "Stop relaying %s to Discord?" .Name) "Label" (printf "Delete the %s relay" .Name) "TestID" "relay-delete")}}
+      </div>
+    </div>
+    {{end}}
+  </div>
+</div>
+{{else}}
+<div class="card"><div class="card-body text-secondary">No relays yet.</div></div>
+{{end}}
+<p class="text-secondary small mt-2">To relay another channel, add it on the <a href="/orgs/{{.Org.Slug}}/settings/channels">Channels</a> page first.</p>
+{{end}}
+
+{{define "settings-relay-new"}}
+<ol class="breadcrumb mb-2" aria-label="Breadcrumb">
+  <li class="breadcrumb-item"><a href="/orgs/{{.Org.Slug}}/settings/relays">Relays</a></li>
+  <li class="breadcrumb-item active" aria-current="page">New relay</li>
+</ol>
+{{template "settings-heading" (dict "Title" "New relay")}}
+{{template "settings-form-error" .RelayError}}
+<form method="post" action="/orgs/{{.Org.Slug}}/relays" style="max-width:40rem" data-relay-form data-testid="relay-form">
+  {{template "relay-fields" .}}
+  <div class="btn-list">
+    <button type="submit" class="btn btn-primary" data-testid="relay-save">Add relay</button>
+    <a class="btn" href="/orgs/{{.Org.Slug}}/settings/relays">Cancel</a>
+  </div>
+</form>
+{{template "relay-script" .}}
+{{end}}
+
+{{define "settings-relay-edit"}}
+<ol class="breadcrumb mb-2" aria-label="Breadcrumb">
+  <li class="breadcrumb-item"><a href="/orgs/{{.Org.Slug}}/settings/relays">Relays</a></li>
+  <li class="breadcrumb-item active" aria-current="page">{{.RelayEdit.Name}}</li>
+</ol>
+{{template "settings-heading" (dict "Title" .RelayEdit.Name)}}
+{{with .RelayEdit.FailedAt}}
+<div class="alert alert-danger" role="alert" style="max-width:40rem" data-testid="relay-stopped-alert">
+  {{template "icon-alert" "alert-icon"}}
+  <div>
+    <h3 class="alert-title">This relay has stopped</h3>
+    <div class="text-secondary">Nothing has been posted since {{ts . "datetime"}}, because {{$.RelayEdit.Reason}}. Paste a new webhook URL to start relaying again.</div>
+  </div>
+</div>
+{{end}}
+{{template "settings-form-error" .RelayError}}
+<form method="post" action="/orgs/{{.Org.Slug}}/relays/{{.RelayEdit.ID}}" style="max-width:40rem" data-relay-form data-testid="relay-form">
+  {{template "relay-fields" .}}
+  <div class="btn-list">
+    <button type="submit" class="btn btn-primary" data-testid="relay-save">Save relay</button>
+    <a class="btn" href="/orgs/{{.Org.Slug}}/settings/relays">Cancel</a>
+  </div>
+</form>
+{{template "relay-script" .}}
+{{end}}
+
+{{/* relay-fields is the relay form's fields. The webhook URL is never put back
+     in the form: it's a credential, and an edit keeps it when left blank. The
+     private-channel warning and the preview follow the form (relay-script);
+     what's rendered here is right without it. */}}
+{{define "relay-fields"}}
+{{$private := false}}{{$name := ""}}
+{{range .RelayChannels}}{{if eq .Value $.RelayForm.Channel}}{{$private = .Private}}{{$name = .Name}}{{end}}{{end}}
+<div class="mb-3">
+  <label class="form-label" for="relay_channel">Channel</label>
+  <select class="form-select" id="relay_channel" name="channel" data-relay-channel data-testid="relay-channel">
+    {{range .RelayChannels}}<option value="{{.Value}}" data-name="{{.Name}}"{{if .Private}} data-private{{end}}{{if eq .Value $.RelayForm.Channel}} selected{{end}}>{{.Name}}{{if .Private}} (private){{end}}</option>{{end}}
+  </select>
+  <small class="form-hint">Public, or a channel from the <a href="/orgs/{{.Org.Slug}}/settings/channels">Channels</a> page.</small>
+</div>
+{{/* hidden goes on a wrapper with no display utility, not on the .alert
+     (CLAUDE.md, Tabler gotchas). */}}
+<div data-relay-private-warning data-testid="relay-private-warning"{{if not $private}} hidden{{end}}>
+  <div class="alert alert-warning" role="alert">
+    {{template "icon-alert" "alert-icon"}}
+    <div>This is a private channel. Its messages will be posted to Discord, where anyone who can read that Discord channel will see them.</div>
+  </div>
+</div>
+<div class="mb-3">
+  <label class="form-label" for="relay_webhook">Discord webhook URL</label>
+  <input type="text" class="form-control font-monospace" id="relay_webhook" name="webhook" autocomplete="off" spellcheck="false" placeholder="https://discord.com/api/webhooks/…"{{if not .RelayEdit}} required{{end}} data-testid="relay-webhook">
+  <small class="form-hint">{{if .RelayEdit}}Leave it blank to keep the current webhook{{with .RelayEdit.WebhookEnd}}, which ends in {{.}}{{end}}.{{else}}In Discord, open the channel's settings, go to Integrations, create a webhook and copy its URL. The URL works like a password, so MeshTender keeps it secret and won't show it again. Several relays can use the same webhook.{{end}}</small>
+</div>
+<div class="mb-3">
+  <label class="form-check">
+    <input class="form-check-input" type="checkbox" name="show_channel" value="1" data-relay-show-channel data-testid="relay-show-channel"{{if .RelayForm.ShowChannel}} checked{{end}}>
+    <span class="form-check-label">Show the channel name</span>
+    <span class="form-check-description">Useful when several relays post to the same webhook.</span>
+  </label>
+  <label class="form-check">
+    <input class="form-check-input" type="checkbox" name="show_path" value="1" data-relay-show-path data-testid="relay-show-path"{{if .RelayForm.ShowPath}} checked{{end}}>
+    <span class="form-check-label">Show the path</span>
+    <span class="form-check-description">Lists the repeaters each message came through, or says it was heard directly.</span>
+  </label>
+</div>
+<div class="mb-4">
+  <div class="form-label">Preview</div>
+  <div class="card card-body bg-dark text-light" data-testid="relay-preview"><div><span data-relay-preview-channel{{if not .RelayForm.ShowChannel}} hidden{{end}}><strong data-relay-preview-name>{{$name}}</strong><strong>:</strong> </span><strong>Carol:</strong> Anyone heading up to the ridge site Saturday?<span data-relay-preview-path{{if not .RelayForm.ShowPath}} hidden{{end}}> <strong>via:</strong> [<code>a1b2</code>, <code>c3d4</code>]</span></div></div>
+  <small class="form-hint">A made-up message, formatted the way this relay will post it.</small>
+</div>
+{{end}}
+
+{{/* relay-script keeps the relay form's private-channel warning and preview in
+     step with its choices. */}}
+{{define "relay-script"}}
+<script nonce="{{.Nonce}}">
+(function () {
+  var form = document.querySelector("[data-relay-form]");
+  if (!form) { return; }
+  var channel = form.querySelector("[data-relay-channel]");
+  var warning = form.querySelector("[data-relay-private-warning]");
+  var showChannel = form.querySelector("[data-relay-show-channel]");
+  var showPath = form.querySelector("[data-relay-show-path]");
+  var previewChannel = form.querySelector("[data-relay-preview-channel]");
+  var previewName = form.querySelector("[data-relay-preview-name]");
+  var previewPath = form.querySelector("[data-relay-preview-path]");
+  if (!channel || !warning || !showChannel || !showPath || !previewChannel || !previewName || !previewPath) { return; }
+  function update() {
+    var opt = channel.options[channel.selectedIndex];
+    warning.hidden = !(opt && opt.hasAttribute("data-private"));
+    previewName.textContent = opt ? String(opt.getAttribute("data-name") || "") : "";
+    previewChannel.hidden = !showChannel.checked;
+    previewPath.hidden = !showPath.checked;
+  }
+  [channel, showChannel, showPath].forEach(function (el) { el.addEventListener("change", update); });
+  update();
+})();
+</script>
 {{end}}
 
 {{/* ======== Members: roles and removal (the Members tab is the roster). ======== */}}

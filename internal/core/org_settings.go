@@ -21,7 +21,7 @@ import (
 // MQTT broker — is a form on its section's page; a list — regions, configuration
 // profiles, observers, nets — has a New button and per-row actions, with creating
 // and editing on pages of their own.
-var settingsSections = []string{"profile", "members", "radio", "channels", "regions", "profiles", "mqtt", "nets"}
+var settingsSections = []string{"profile", "members", "radio", "channels", "relays", "regions", "profiles", "mqtt", "nets"}
 
 // settingsURL is a Settings section's page; "profile" is the tab's landing page.
 func settingsURL(slug, section string) string {
@@ -192,6 +192,23 @@ func (s *Handlers) settingsData(ctx context.Context, r *http.Request, org *store
 		data["Channels"] = rows
 		data["Regions"] = regions
 		data["CanAdd"] = len(channels) < store.MaxOrgChannels
+	case "relays":
+		forwards, err := s.Store.ListChannelForwards(ctx, org.ID)
+		if err != nil {
+			return nil, err
+		}
+		channels, err := s.Store.ListOrgChannels(ctx, org.ID)
+		if err != nil {
+			return nil, err
+		}
+		counts, err := s.Store.CountOrgObservers(ctx, org.ID)
+		if err != nil {
+			return nil, err
+		}
+		data["Relays"] = s.relayRows(forwards, channels)
+		data["RelayChannels"] = relayChannels(channels)
+		data["CanAdd"] = len(forwards) < store.MaxChannelForwards
+		data["NoObserver"] = counts.Approved == 0
 	case "regions", "profiles":
 		cv, err := web.BuildConfigView(ctx, s.Store, org.ID, r.URL.Query().Get("profile"), nil, nil)
 		if err != nil {

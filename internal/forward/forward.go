@@ -65,6 +65,8 @@ type kind interface {
 	// normalize checks a pasted webhook URL, returning its canonical form or
 	// ErrWebhookURL.
 	normalize(raw string) (string, error)
+	// id is a normalized webhook URL's non-secret ID ("" if none).
+	id(webhook string) string
 	// format renders one message.
 	format(Line) string
 	// maxContent is the most one post may carry, in characters.
@@ -83,6 +85,16 @@ func NormalizeWebhook(kindName, raw string) (string, error) {
 		return "", ErrWebhookURL
 	}
 	return k.normalize(raw)
+}
+
+// WebhookID is a normalized webhook URL's ID, or "" if it has none. Unlike the
+// URL's token it isn't a secret, so it's what the UI names a webhook by.
+func WebhookID(kindName, webhook string) string {
+	k, ok := kinds[kindName]
+	if !ok {
+		return ""
+	}
+	return k.id(webhook)
 }
 
 // WebhookHash identifies a normalized webhook URL (store.ChannelForward's

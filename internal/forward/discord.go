@@ -49,6 +49,14 @@ func (discord) normalize(raw string) (string, error) {
 	return "https://discord.com/api/webhooks/" + m[1] + "/" + m[2], nil
 }
 
+// id is the webhook's snowflake ID, the path segment before its token.
+func (discord) id(webhook string) string {
+	if m := discordWebhookPath.FindStringSubmatch(strings.TrimPrefix(webhook, "https://discord.com")); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
 func (discord) maxContent() int { return discordMaxContent }
 
 // format renders a line as "**#chan:** **Sender:** text **via:** [`a1`, `b2`]",

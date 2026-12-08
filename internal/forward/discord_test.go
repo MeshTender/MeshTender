@@ -48,6 +48,12 @@ func TestNormalizeWebhook(t *testing.T) {
 	if _, err := NormalizeWebhook("slack", want); !errors.Is(err, ErrWebhookURL) {
 		t.Errorf("unknown kind = %v, want ErrWebhookURL", err)
 	}
+	if id := WebhookID(store.ForwardKindDiscord, want); id != "123456789012345678" {
+		t.Errorf("WebhookID = %q", id)
+	}
+	if id := WebhookID(store.ForwardKindDiscord, "https://evil.test/api/webhooks/1/tok"); id != "" {
+		t.Errorf("WebhookID of a non-Discord URL = %q, want none", id)
+	}
 }
 
 // TestDiscordFormat: "**#chan:** **Sender:** text **via:** [hops]" with the
