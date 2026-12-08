@@ -668,6 +668,19 @@ func chooseTransport(value string) action {
 	)
 }
 
+// modalShown waits until Bootstrap has finished showing the modal sel selects.
+// Do this before typing into a modal: content loaded into it (over htmx, say)
+// can be visible first, and when Bootstrap finishes it moves focus to the
+// modal itself — a field focused before that loses every key typed after.
+// Even with reduced motion that finish is on a timer, so on a loaded machine
+// it can land mid-step. The modal holding focus (or something inside it) means
+// it's done.
+func modalShown(sel string) action {
+	var shown bool
+	return pollInto(`(function () { var m = document.querySelector(`+strconv.Quote(sel)+`);
+		return !!m && m.classList.contains("show") && m.contains(document.activeElement); })()`, &shown)
+}
+
 // reloadedBy runs trigger (a click that submits a form, say) and waits for the
 // page it causes to finish loading. A form that posts back to the page it's on
 // reloads into the same markup, so waiting for an element would find it on the
