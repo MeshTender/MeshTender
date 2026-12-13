@@ -19,7 +19,7 @@ _.file = ".env"
 GOTOOLCHAIN = "go1.27.4"
 
 [bootstrap.repos]
-"ref/MeshCore" = { url = "https://github.com/meshcore-dev/MeshCore.git", ref = "main" }
+"ref/MeshCore" = { url = "https://github.com/jhuebert/MeshCore.git", ref = "repeater-filter" }
 
 [deps.go]
 auto = true
