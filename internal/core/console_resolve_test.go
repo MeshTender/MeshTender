@@ -456,3 +456,28 @@ func TestResolveSetperm(t *testing.T) {
 		}
 	}
 }
+
+// TestOwnerOnlyCommands pins the commands that hand over the whole repeater —
+// identity, the admin password, firmware, power, and the ACL (granting
+// `setperm <key> 3` lets the grantee log in without MeshTender and run all of
+// these; migration 0066) — as risky and outside every default tier. Requires
+// the *_test database.
+func TestOwnerOnlyCommands(t *testing.T) {
+	t.Parallel()
+	cat := loadRealCatalog(t)
+	byKey := make(map[string]*store.Command, len(cat))
+	for _, c := range cat {
+		byKey[c.Key] = c
+	}
+	for _, key := range []string{"setperm.set", "password", "set.role", "set.public_key", "start.ota", "poweroff", "shutdown"} {
+		c := byKey[key]
+		if c == nil {
+			t.Errorf("command %q missing from the catalog", key)
+			continue
+		}
+		if !c.Risky || c.InShareDefault || c.OrgMemberAllowed || c.OrgAdminAllowed {
+			t.Errorf("command %q: risky=%v share=%v member=%v admin=%v; want owner-only",
+				key, c.Risky, c.InShareDefault, c.OrgMemberAllowed, c.OrgAdminAllowed)
+		}
+	}
+}
