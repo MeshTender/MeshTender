@@ -237,10 +237,49 @@ func TestResolveFirmware118Commands(t *testing.T) {
 		{"powersaving", "powersaving.status"},
 		{"poweroff", "poweroff"},
 		{"gps diag", "gps.diag"},
-		{"gps", ""},
 		{"get radio.fem.txgain", "get.radio_fem_txgain"},
 		{"set radio.fem.txgain on", "set.radio_fem_txgain"},
 		{"set radio.fem.txgain", ""},
+	} {
+		got := resolveCommand(tc.typed, cat)
+		gk := ""
+		if got != nil {
+			gk = got.Key
+		}
+		if gk != tc.want {
+			t.Errorf("resolveCommand(%q) = %q, want %q", tc.typed, gk, tc.want)
+		}
+	}
+}
+
+// TestResolveFirmware119Commands pins the commands added for MeshCore firmware
+// v1.19.0 (migration 0063) against the real catalog: bare `gps` now resolves to
+// the status read, the GPS subcommands split by arity (`gps period` reads,
+// `gps period 5m` writes), `gps once -s` is its own exact form, and stray
+// arguments still resolve to nothing. Requires the *_test database.
+func TestResolveFirmware119Commands(t *testing.T) {
+	t.Parallel()
+	cat := loadRealCatalog(t)
+	for _, tc := range []struct{ typed, want string }{
+		{"gps", "gps.status"},
+		{"gps bogus", ""},
+		{"gps on", "gps.on"},
+		{"gps once", "gps.once"},
+		{"gps once -s", "gps.once_sync"},
+		{"gps once -x", ""},
+		{"gps fix", "gps.fix"},
+		{"gps fix_stats", "gps.fix_stats"},
+		{"gps period", "gps.period_get"},
+		{"gps period 5m", "gps.period_set"},
+		{"gps firstfix", "gps.firstfix_get"},
+		{"gps firstfix 1h", "gps.firstfix_set"},
+		{"gps guard", ""}, // GPS_GUARD builds only — not cataloged
+		{"get ro.password", "get.ro_password"},
+		{"set ro.password hunter2", "set.ro_password"},
+		{"set ro.password", "set.ro_password"}, // no value clears it
+		{"get advert.loc", "get.advert_loc"},
+		{"set advert.loc share", "set.advert_loc"},
+		{"set advert.loc", ""},
 	} {
 		got := resolveCommand(tc.typed, cat)
 		gk := ""
