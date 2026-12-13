@@ -31,16 +31,27 @@ type Command struct {
 	// just a seed — these are the authoritative per-tier limits.)
 	OrgMemberAllowed bool
 	OrgAdminAllowed  bool
+	// Tokenizer is how the firmware splits this command into words:
+	// TokenizerPlain (upstream, bare spaces) or TokenizerQuoted (the jhuebert
+	// fork's own commands, where double quotes group words). The console
+	// counts arguments with it, so it is part of the authorization boundary.
+	Tokenizer string
 }
 
+// Command tokenizers (command_catalog.tokenizer).
+const (
+	TokenizerPlain  = "plain"
+	TokenizerQuoted = "quoted"
+)
+
 const commandCols = `id, key, template, category, args, arity, description, feature, operation, risky,
-	in_share_default, org_member_allowed, org_admin_allowed`
+	in_share_default, org_member_allowed, org_admin_allowed, tokenizer`
 
 func scanCommand(row pgx.Row) (*Command, error) {
 	var c Command
 	err := row.Scan(&c.ID, &c.Key, &c.Template, &c.Category, &c.Args, &c.Arity, &c.Description,
 		&c.Feature, &c.Operation, &c.Risky,
-		&c.InShareDefault, &c.OrgMemberAllowed, &c.OrgAdminAllowed)
+		&c.InShareDefault, &c.OrgMemberAllowed, &c.OrgAdminAllowed, &c.Tokenizer)
 	if err != nil {
 		return nil, err
 	}

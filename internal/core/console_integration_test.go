@@ -81,7 +81,10 @@ func TestConsoleRoundTrip(t *testing.T) {
 		}
 	}
 	must(ws.Write(rw, websocket.MessageText, []byte(`{"type":"ready"}`)), "ready")
-	must(ws.Write(rw, websocket.MessageText, []byte(`{"type":"cmd","text":"ver"}`)), "cmd")
+	// Typed with stray spaces: what goes on the air (and into the audit log) is
+	// the canonical command the resolver authorized, never the raw text — the
+	// firmware splits on each space, so raw spacing could be read differently.
+	must(ws.Write(rw, websocket.MessageText, []byte(`{"type":"cmd","text":"  ver  "}`)), "cmd")
 
 	serverID := idSvc.Local().Identity
 	shared, err := repeater.SharedSecret(serverID)
@@ -145,8 +148,8 @@ func TestConsoleRoundTrip(t *testing.T) {
 				tm, err := meshcore.TextMessageFromBytes(pkt.Payload)
 				must(err, "parse text message")
 				plain := tm.Decrypt(shared)
-				if plain == nil || string(plain[5:8]) != "ver" {
-					t.Fatalf("decoded command = %q, want ver", string(plain[5:]))
+				if plain == nil || strings.TrimRight(string(plain[5:]), "\x00") != "ver" {
+					t.Fatalf("decoded command = %q, want exactly ver", string(plain[5:]))
 				}
 				cmdReplied = true
 				replyPlain := meshcore.BuildTextPlaintext(time.Unix(1_700_002_000, 0), 1<<2, []byte(replyText))
@@ -527,7 +530,10 @@ func TestConsoleAuditFailureRefusesCommand(t *testing.T) {
 		}
 	}
 	must(ws.Write(rw, websocket.MessageText, []byte(`{"type":"ready"}`)), "ready")
-	must(ws.Write(rw, websocket.MessageText, []byte(`{"type":"cmd","text":"ver"}`)), "cmd")
+	// Typed with stray spaces: what goes on the air (and into the audit log) is
+	// the canonical command the resolver authorized, never the raw text — the
+	// firmware splits on each space, so raw spacing could be read differently.
+	must(ws.Write(rw, websocket.MessageText, []byte(`{"type":"cmd","text":"  ver  "}`)), "cmd")
 
 	// We never answer the login as the repeater, so after ErrNoReply the console
 	// proceeds and tries to run the queued command. LogCommand fails, so it must

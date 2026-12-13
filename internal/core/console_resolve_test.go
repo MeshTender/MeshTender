@@ -3,6 +3,7 @@ package core
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -12,7 +13,15 @@ import (
 // cmd builds a catalog entry; resolveCommand only reads Template and Arity, and
 // Key is carried for readable assertions.
 func cmd(key, template string, arity int) *store.Command {
-	return &store.Command{Key: key, Template: template, Arity: arity}
+	return &store.Command{Key: key, Template: template, Arity: arity, Tokenizer: store.TokenizerPlain}
+}
+
+// qcmd builds a catalog entry for a jhuebert-fork command, whose firmware
+// parser groups "quoted words" (store.TokenizerQuoted).
+func qcmd(key, template string, arity int) *store.Command {
+	c := cmd(key, template, arity)
+	c.Tokenizer = store.TokenizerQuoted
+	return c
 }
 
 // resolveTestCatalog mirrors the real catalog's tricky cases: overloaded tokens
@@ -113,6 +122,136 @@ func TestResolveCommand(t *testing.T) {
 		}
 		if gotKey != tc.want {
 			t.Errorf("resolveCommand(%q) = %q, want %q", tc.typed, gotKey, tc.want)
+		}
+	}
+}
+
+// TestResolveCommandText pins both tokenizers and the canonical text the
+// console transmits in place of what was typed. Each case is checked against
+// the firmware parser it mirrors: upstream splits on bare spaces with quotes as
+// ordinary characters (CommonCLI.cpp takeToken, Utils::parseTextParts), the
+// jhuebert fork's commands use CliUtil.h nextToken (quotes group words and are
+// stripped; an odd count is refused).
+func TestResolveCommandText(t *testing.T) {
+	t.Parallel()
+	cat := append(resolveTestCatalog(),
+		cmd("guest.password", "set guest.password <pw>", arityVariadic),
+		qcmd("radio2", "radio2", 0),
+		qcmd("radio2.off", "radio2 off", 0),
+		qcmd("radio2.preset", "radio2 <preset>", 1),
+		qcmd("filter.list", "filter list", 0),
+		qcmd("filter.clear", "filter clear", 0),
+		qcmd("filter.chan_del", "filter chan del <name>", 1),
+		qcmd("filter.chan_add_psk", "filter chan add <name> <psk>", 2),
+		qcmd("filter.add", "filter add <conditions>", arityVariadic),
+	)
+	for _, tc := range []struct {
+		typed, want, text string // want == "" means denied
+	}{
+		// Upstream: a double space is an empty word to parseTextParts, so the
+		// raw text `region put  a` would reach the device as a put with an
+		// empty name under parent `a`. We send the words we counted.
+		{"region put  EU", "region.put_root", "region put EU"},
+		{"  setperm   KEY   3  ", "setperm.set", "setperm KEY 3"},
+		{"set tx\u00a020", "set.tx", "set tx 20"}, // the firmware splits on ' ' only
+
+		// Upstream quotes are literal characters in the word they touch.
+		{`region def "na ny wny"`, "region.def", `region def "na ny wny"`},
+		{`region get "EU"`, "region.get", `region get "EU"`},
+		{`region get "E U"`, "", ""}, // two words to upstream: no such form
+		{`region get "EU`, "region.get", `region get "EU`},
+
+		// Upstream variadic free text keeps its spacing, but the gap after the
+		// command words is one space; a spaces-only tail stays one space
+		// because `set guest.password ` (trailing space) clears the password.
+		{"set name   My  Repeater ", "set.name", "set name My  Repeater "},
+		{"set guest.password ", "guest.password", "set guest.password "},
+		{"set guest.password", "guest.password", "set guest.password"},
+
+		// Fork: quotes group words and are stripped, so `radio2 "off"` is the
+		// `off` subcommand — counted as a one-word preset it would have been
+		// authorized as one while the device turned radio2 off.
+		{`radio2 "off"`, "radio2.off", "radio2 off"},
+		{"radio2 915.0,250,10,5", "radio2.preset", "radio2 915.0,250,10,5"},
+		{`radio2 "915.0,250,10,5"`, "radio2.preset", "radio2 915.0,250,10,5"},
+		{`filter cl"ear"`, "filter.clear", "filter clear"},
+		{`"filter" list`, "filter.list", "filter list"},
+		{"filter   list", "filter.list", "filter list"},
+
+		// Fork: a quoted name with spaces is ONE argument, and is re-quoted
+		// so the device reads the same single word back.
+		{`filter chan del "My Chan"`, "filter.chan_del", `filter chan del "My Chan"`},
+		{`filter chan del My" "Chan`, "filter.chan_del", `filter chan del "My Chan"`},
+		{`filter chan del ""`, "filter.chan_del", `filter chan del ""`},
+		{`filter chan del My Chan`, "", ""},
+		{`filter chan add "My Chan" 00112233445566778899aabbccddeeff`, "filter.chan_add_psk",
+			`filter chan add "My Chan" 00112233445566778899aabbccddeeff`},
+		{`filter add text="^RX  in place" type=txt`, "filter.add", `filter add "text=^RX  in place" type=txt`},
+
+		// Fork: an odd number of quotes is refused by the firmware outright.
+		{`filter chan del "My Chan`, "", ""},
+		{`radio2 "off`, "", ""},
+	} {
+		got, text := resolveCommandText(tc.typed, cat)
+		gk := ""
+		if got != nil {
+			gk = got.Key
+		}
+		if gk != tc.want || text != tc.text {
+			t.Errorf("resolveCommandText(%q) = %q, %q; want %q, %q", tc.typed, gk, text, tc.want, tc.text)
+		}
+	}
+}
+
+// TestQuotedWords pins the mirror of the fork's CliUtil.h nextToken.
+func TestQuotedWords(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		in   string
+		want []string
+		ok   bool
+	}{
+		{"", nil, true},
+		{"   ", nil, true},
+		{"a b", []string{"a", "b"}, true},
+		{"  a   b  ", []string{"a", "b"}, true},
+		{`"a b" c`, []string{"a b", "c"}, true},
+		{`a"b c"d e`, []string{"ab cd", "e"}, true},
+		{`"" x`, []string{"", "x"}, true},
+		{`""""`, []string{""}, true},
+		{`"a""b"`, []string{"ab"}, true},
+		{"a\tb", []string{"a\tb"}, true}, // only ' ' separates
+		{`"a`, nil, false},
+		{`a "b" "c`, nil, false},
+	} {
+		got, ok := quotedWords(tc.in)
+		if ok != tc.ok || !slices.Equal(got, tc.want) {
+			t.Errorf("quotedWords(%q) = %q, %v; want %q, %v", tc.in, got, ok, tc.want, tc.ok)
+		}
+	}
+}
+
+// TestCommandTokenizerConsistent: the firmware picks a command's parser by its
+// first word (MyMesh::handleCommand dispatches `filter`, `fleet`, … to the
+// fork's handlers and everything else to CommonCLI), so every catalog row that
+// shares a first word must share a tokenizer — one row disagreeing would count
+// that command's arguments differently from the device. Requires the *_test
+// database.
+func TestCommandTokenizerConsistent(t *testing.T) {
+	t.Parallel()
+	cat := loadRealCatalog(t)
+	byFirst := map[string]*store.Command{}
+	for _, c := range cat {
+		if c.Tokenizer != store.TokenizerPlain && c.Tokenizer != store.TokenizerQuoted {
+			t.Errorf("command %q has unknown tokenizer %q", c.Key, c.Tokenizer)
+			continue
+		}
+		first := strings.Fields(c.Template)[0]
+		if other, seen := byFirst[first]; seen && other.Tokenizer != c.Tokenizer {
+			t.Errorf("commands %q (%s) and %q (%s) share first word %q but not a tokenizer",
+				other.Key, other.Tokenizer, c.Key, c.Tokenizer, first)
+		} else if !seen {
+			byFirst[first] = c
 		}
 	}
 }

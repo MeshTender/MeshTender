@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	meshcore "github.com/OwlShack/meshcore-go"
 	"github.com/OwlShack/meshcore-go/hardware"
@@ -52,57 +54,170 @@ func commandPrefix(template string) string {
 const arityVariadic = -1
 
 // resolveCommand maps typed CLI text to the exact catalog command the firmware
-// would run, matched by command TOKEN and argument count (arity). It returns nil
-// when no command matches — callers MUST treat nil as "deny", never as "send
+// would run; see resolveCommandText, which also returns the text to send. It
+// returns nil when no command matches — callers MUST treat nil as "deny".
+func resolveCommand(typed string, catalog []*store.Command) *store.Command {
+	c, _ := resolveCommandText(typed, catalog)
+	return c
+}
+
+// resolveCommandText maps typed CLI text to the exact catalog command the
+// firmware would run, matched by command TOKEN and argument count (arity), and
+// returns the canonical text to transmit in its place. It returns a nil command
+// when nothing matches — callers MUST treat nil as "deny", never as "send
 // anyway".
 //
 // Security model: authorization is by the exact (token, arity) tuple, never a
 // loose prefix. A command's token is the literal words before its first "<arg>"
 // (e.g. "set tx", "region put", "setperm"); arity is the count of remaining
-// whitespace tokens, or -1 for variadic. The firmware (a) runs exactly one
-// command per message — no ';'/newline chaining — and (b) tokenizes on the same
-// whitespace and overloads commands by arg count (e.g. setperm/2 sets a
-// permission, setperm/1 removes it). Matching the same way means an authorized
-// command can never be re-interpreted by the device as a different, ungranted
-// one. The longest matching token wins ("region put" over "region"), so a
-// shorter command can't shadow a more specific one. Args themselves are not
-// constrained — granting a command grants all of its argument values.
-func resolveCommand(typed string, catalog []*store.Command) *store.Command {
-	fields := strings.Fields(typed)
-	if len(fields) == 0 {
-		return nil
-	}
+// words, or -1 for variadic. The firmware runs exactly one command per message —
+// no ';'/newline chaining — and overloads commands by argument count (e.g.
+// `region put <name>` vs `region put <name> <parent>`). The longest matching
+// token wins ("region put" over "region"), so a shorter command can't shadow a
+// more specific one. Args themselves are not constrained — granting a command
+// grants all of its argument values.
+//
+// Words are counted with the command's own tokenizer (store.Command.Tokenizer),
+// because the firmware has two: upstream splits on bare spaces, while the
+// jhuebert fork's commands group "quoted words" and strip the quotes. Counting
+// the wrong way lets `radio2 "off"` pass as a one-argument preset while the
+// device runs `off`.
+//
+// The canonical text is what makes the count binding: the firmware's own
+// parsers split on EACH space (a double space is an empty word to
+// Utils::parseTextParts), so sending the text as typed could still be read with
+// different words than we authorized — `region put  a` would reach the device
+// as a put with an empty name under parent `a`. Sending the words we counted,
+// re-joined with single spaces, leaves the device nothing to read differently.
+func resolveCommandText(typed string, catalog []*store.Command) (*store.Command, string) {
+	plain := strings.Fields(typed)
+	quoted, quotedOK := quotedWords(typed)
 	var best *store.Command
+	var bestWords []string
 	bestTokenLen := -1
 	for _, c := range catalog {
+		words := plain
+		if c.Tokenizer == store.TokenizerQuoted {
+			if !quotedOK {
+				continue // unbalanced quotes: the firmware refuses the line
+			}
+			words = quoted
+		}
 		token := strings.Fields(commandPrefix(c.Template))
-		if len(token) == 0 || len(token) > len(fields) {
+		if len(token) == 0 || len(token) > len(words) {
 			continue
 		}
-		if !equalWords(fields[:len(token)], token) {
+		if !slices.Equal(words[:len(token)], token) {
 			continue
 		}
-		argc := len(fields) - len(token)
+		argc := len(words) - len(token)
 		if c.Arity != arityVariadic && argc != c.Arity {
 			continue
 		}
 		if len(token) > bestTokenLen {
-			best, bestTokenLen = c, len(token)
+			best, bestWords, bestTokenLen = c, words, len(token)
 		}
 	}
-	return best
+	if best == nil {
+		return nil, ""
+	}
+	return best, canonicalCommandText(typed, best, bestWords, bestTokenLen)
 }
 
-func equalWords(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
+// canonicalCommandText rebuilds the text to send for a resolved command from
+// the words it was matched on (see resolveCommandText).
+//
+// A quoted-tokenizer command is re-serialized word by word, quoting a word only
+// when it holds a space or is empty, so the fork's nextToken reads back exactly
+// these words. A plain fixed-arity command is its words joined by single spaces.
+// A plain variadic command keeps its argument text as typed (it is free text —
+// a name, a password, a region definition — and no count rides on it): only the
+// gap after the command words is reduced to one space, and a tail of nothing but
+// spaces is kept as a single space, because upstream reads `set guest.password `
+// (trailing space) as "clear it".
+func canonicalCommandText(typed string, c *store.Command, words []string, tokenLen int) string {
+	if c.Tokenizer == store.TokenizerQuoted {
+		out := make([]string, len(words))
+		for i, w := range words {
+			if w == "" || strings.Contains(w, " ") {
+				w = `"` + w + `"`
+			}
+			out[i] = w
+		}
+		return strings.Join(out, " ")
 	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
+	if c.Arity != arityVariadic {
+		return strings.Join(words, " ")
+	}
+	text := strings.Join(words[:tokenLen], " ")
+	rest := afterWords(typed, tokenLen)
+	switch trimmed := strings.TrimLeftFunc(rest, unicode.IsSpace); {
+	case trimmed != "":
+		return text + " " + trimmed
+	case rest != "":
+		return text + " "
+	default:
+		return text
+	}
+}
+
+// afterWords returns s after its first n words, split as strings.Fields splits
+// them (so it agrees with the plain tokenizer), starting at the whitespace that
+// follows the n-th word.
+func afterWords(s string, n int) string {
+	i := 0
+	for ; n > 0; n-- {
+		for i < len(s) {
+			r, size := utf8.DecodeRuneInString(s[i:])
+			if !unicode.IsSpace(r) {
+				break
+			}
+			i += size
+		}
+		for i < len(s) {
+			r, size := utf8.DecodeRuneInString(s[i:])
+			if unicode.IsSpace(r) {
+				break
+			}
+			i += size
 		}
 	}
-	return true
+	return s[i:]
+}
+
+// quotedWords splits s the way the jhuebert fork's CLI does (CliUtil.h
+// nextToken + cliQuotesBalanced): words are separated by runs of spaces (only
+// ' '), a double quote toggles a quoted span in which spaces are part of the
+// word, and the quote characters themselves are dropped wherever they appear —
+// `cl"ear"` is `clear`, and `""` is one empty word. An odd number of quotes is
+// refused by the firmware, so it reports ok=false.
+func quotedWords(s string) (words []string, ok bool) {
+	if strings.Count(s, `"`)%2 != 0 {
+		return nil, false
+	}
+	i := 0
+	for {
+		for i < len(s) && s[i] == ' ' {
+			i++
+		}
+		if i == len(s) {
+			return words, true
+		}
+		var w strings.Builder
+		inQuote := false
+		for ; i < len(s); i++ {
+			ch := s[i]
+			if ch == '"' {
+				inQuote = !inQuote
+				continue
+			}
+			if ch == ' ' && !inQuote {
+				break
+			}
+			w.WriteByte(ch)
+		}
+		words = append(words, w.String())
+	}
 }
 
 // validCommandText reports whether s is a single line of printable text — the
@@ -560,7 +675,7 @@ func (s *Handlers) wsConsole(w http.ResponseWriter, r *http.Request) {
 			_ = bridge.Status("denied", "Invalid command.")
 			return
 		}
-		cmd := resolveCommand(text, catalog)
+		cmd, canonical := resolveCommandText(text, catalog)
 		if cmd == nil {
 			_ = bridge.Status("denied", "Unknown command: "+text)
 			return
@@ -568,6 +683,9 @@ func (s *Handlers) wsConsole(w http.ResponseWriter, r *http.Request) {
 		if !permitted(cmd, text) {
 			return
 		}
+		// From here on the canonical form is what we log and transmit: it is
+		// the exact words authorization counted (see resolveCommandText).
+		text = canonical
 
 		logID, ok := logBeforeSend(text, cmd)
 		if !ok {
