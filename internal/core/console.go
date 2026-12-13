@@ -669,6 +669,11 @@ func (s *Handlers) wsConsole(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// firmware is what this session knows of the repeater's firmware family,
+	// kept current as replies arrive (see console_firmware.go). The command
+	// loop is sequential, so no locking is needed.
+	firmware := rep.FirmwareFamily
+
 	runCommand := func(text string) {
 		sess.ResetIdle()
 		if !validCommandText(text) {
@@ -691,6 +696,9 @@ func (s *Handlers) wsConsole(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			return
 		}
+		if warn := forkCommandWarning(cmd, firmware); warn != "" {
+			_ = bridge.Status("warning", warn)
+		}
 
 		tracker.begin()
 		reply, err := ex.Command(ctx, text, func(attempt, max int) {
@@ -710,6 +718,17 @@ func (s *Handlers) wsConsole(w http.ResponseWriter, r *http.Request) {
 			// device reports, without a separate fetch. Keyed on the resolved catalog
 			// token (not raw text) so only these two commands trigger it.
 			s.storeCoordFromReply(ctx, r, cmd, reply, id, bridge)
+			if family, ok := firmwareEvidence(cmd, reply); ok {
+				changed, err := s.Store.SetRepeaterFirmware(ctx, id, family)
+				if err != nil {
+					web.LogError(r, "console: record firmware", err, "repeater_id", id)
+				} else {
+					firmware = family
+					if changed {
+						_ = bridge.Status(firmwareStatus(family))
+					}
+				}
+			}
 		case errors.Is(err, mesh.ErrNoReply):
 			_ = bridge.Status("noreply", "No reply received after several tries — the command may still have run.")
 			if unanswered() {

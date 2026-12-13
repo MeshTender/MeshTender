@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -50,6 +51,12 @@ type Repeater struct {
 	// names that also reached it.
 	SelfConfirmed bool
 	Corroborators []string
+	// FirmwareFamily is the firmware the repeater has been seen running
+	// (FirmwareMainline or FirmwareJhuebert), or "" when no reply has said yet;
+	// FirmwareFamilyAt is when that was learned. Presentation only — it never
+	// gates authorization.
+	FirmwareFamily   string
+	FirmwareFamilyAt *time.Time
 }
 
 // Corroborated reports whether someone other than the owner has confirmed the
@@ -114,7 +121,8 @@ const repeaterSelect = `
 	              WHERE c.repeater_id = r.id AND c.user_id = r.owner_id) AS self_confirmed,
 	       ARRAY(SELECT DISTINCT COALESCE(NULLIF(cu.display_name, ''), cu.username)
 	             FROM repeater_confirmations c JOIN users cu ON cu.id = c.user_id
-	             WHERE c.repeater_id = r.id AND c.user_id <> r.owner_id) AS corroborators
+	             WHERE c.repeater_id = r.id AND c.user_id <> r.owner_id) AS corroborators,
+	       COALESCE(r.firmware_family, ''), r.firmware_family_at
 	FROM repeaters r JOIN users ou ON ou.id = r.owner_id`
 
 func scanRepeater(row pgx.Row) (*Repeater, error) {
@@ -124,7 +132,8 @@ func scanRepeater(row pgx.Row) (*Repeater, error) {
 		&r.ConfirmedAdmin, &r.ConfirmedPerms,
 		&r.Latitude, &r.Longitude, &r.ShowOnPublicOrg, &r.ExposePublicPage, &r.DocPublic, &r.DocInternal,
 		&r.Shared, &r.OwnerUsername, &r.OwnerDisplayName,
-		&r.SelfConfirmed, &r.Corroborators)
+		&r.SelfConfirmed, &r.Corroborators,
+		&r.FirmwareFamily, &r.FirmwareFamilyAt)
 	if err != nil {
 		return nil, err
 	}
@@ -214,6 +223,32 @@ func (s *Store) SetRepeaterConfirmed(ctx context.Context, repeaterID, userID int
 		}
 		return nil
 	})
+}
+
+// SetRepeaterFirmware records the firmware family a repeater was just seen
+// running (store.FirmwareMainline or store.FirmwareJhuebert) and stamps when,
+// reporting whether that changed what was known. The newest evidence always
+// wins, so a reflashed repeater corrects itself on its next answer.
+func (s *Store) SetRepeaterFirmware(ctx context.Context, repeaterID int64, family string) (changed bool, err error) {
+	err = s.inTx(ctx, func(tx pgx.Tx) error {
+		var prev *string
+		err := tx.QueryRow(ctx,
+			`SELECT firmware_family FROM repeaters WHERE id = $1 FOR UPDATE`, repeaterID).Scan(&prev)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("read repeater firmware: %w", err)
+		}
+		if _, err := tx.Exec(ctx,
+			`UPDATE repeaters SET firmware_family = $2, firmware_family_at = now() WHERE id = $1`,
+			repeaterID, family); err != nil {
+			return fmt.Errorf("set repeater firmware: %w", err)
+		}
+		changed = prev == nil || *prev != family
+		return nil
+	})
+	return changed, err
 }
 
 // UpdateRepeater updates an owned repeater's settings (the public key is fixed).
