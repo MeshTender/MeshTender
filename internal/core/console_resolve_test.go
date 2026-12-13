@@ -25,7 +25,7 @@ func qcmd(key, template string, arity int) *store.Command {
 }
 
 // resolveTestCatalog mirrors the real catalog's tricky cases: overloaded tokens
-// (setperm, region put), prefix-related tokens (region vs region get/put),
+// (region put), prefix-related tokens (region vs region get/put),
 // dotted sub-keys (set flood.max vs set flood.max.advert), comma-arg commands
 // (set radio = one token), and variadic free-text (set name).
 func resolveTestCatalog() []*store.Command {
@@ -35,7 +35,6 @@ func resolveTestCatalog() []*store.Command {
 		cmd("advert.zerohop", "advert.zerohop", 0),
 		cmd("erase", "erase", 0),
 		cmd("setperm.set", "setperm <pubkey> <level>", 2),
-		cmd("setperm.remove", "setperm <pubkey>", 1),
 		cmd("set.tx", "set tx <0-22>", 1),
 		cmd("set.radio", "set radio <f,bw,sf,cr>", 1),
 		cmd("set.name", "set name <text>", arityVariadic),
@@ -65,9 +64,9 @@ func TestResolveCommand(t *testing.T) {
 		{"advert evil", ""}, // no args allowed on a 0-arity command
 		{"erase", "erase"},
 
-		// setperm overloaded by arity: 2 = set, 1 = remove, anything else denied.
+		// setperm takes exactly a key and a level; anything else is denied.
 		{"setperm KEY 3", "setperm.set"},
-		{"setperm KEY", "setperm.remove"},
+		{"setperm KEY", ""},
 		{"setperm KEY 3 junk", ""},
 		{"setperm", ""},
 
@@ -419,6 +418,33 @@ func TestResolveFirmware119Commands(t *testing.T) {
 		{"get advert.loc", "get.advert_loc"},
 		{"set advert.loc share", "set.advert_loc"},
 		{"set advert.loc", ""},
+	} {
+		got := resolveCommand(tc.typed, cat)
+		gk := ""
+		if got != nil {
+			gk = got.Key
+		}
+		if gk != tc.want {
+			t.Errorf("resolveCommand(%q) = %q, want %q", tc.typed, gk, tc.want)
+		}
+	}
+}
+
+// TestResolveSetperm pins migration 0065 against the real catalog. The firmware
+// replies "Err - bad params" to `setperm <pubkey>` with no level
+// (simple_repeater/MyMesh.cpp looks for the space before the level), so that
+// form is denied rather than offered as a removal; removal is level 0, which
+// ClientACL::applyPermissions deletes instead of storing, and is the same
+// two-word command as any other level. Requires the *_test database.
+func TestResolveSetperm(t *testing.T) {
+	t.Parallel()
+	cat := loadRealCatalog(t)
+	for _, tc := range []struct{ typed, want string }{
+		{"setperm KEY 3", "setperm.set"},
+		{"setperm KEY 0", "setperm.set"},
+		{"setperm KEY", ""},
+		{"setperm", ""},
+		{"setperm KEY 3 junk", ""},
 	} {
 		got := resolveCommand(tc.typed, cat)
 		gk := ""
