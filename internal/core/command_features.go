@@ -11,8 +11,8 @@ import "sort"
 // featureOrder is the display order of feature groups. Features not listed here
 // (e.g. a newly introduced one) sort after these, alphabetically — so nothing is
 // ever dropped from the UI even before this list is updated.
-var featureOrder = []string{"Radio", "Routing", "Advertising", "Location", "GPS", "Clock",
-	"Region", "Neighbors", "Sensors", "Identity", "Access", "Power", "Diagnostics", "Firmware"}
+var featureOrder = []string{"Radio", "Routing", "Filter", "Advertising", "Location", "GPS", "Clock",
+	"Region", "Neighbors", "Sensors", "Identity", "Access", "Power", "Fleet", "Bot", "Diagnostics", "Firmware"}
 
 // featureRank gives a feature's position in featureOrder, or a large value
 // (sorting it after the known features) when it isn't listed.

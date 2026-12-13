@@ -481,3 +481,174 @@ func TestOwnerOnlyCommands(t *testing.T) {
 		}
 	}
 }
+
+// TestResolveJhuebertForkCommands pins the jhuebert fork's commands (migration
+// 0067) against the real catalog: subcommands split by argument count, every
+// literal subcommand wins over a neighboring one-argument row (`radio2 off` is
+// not a preset named "off", `battery off` not a voltage, `fleet forget all` not
+// a job key), the fork's quote handling (`filter chan del "My Chan"` is one
+// argument; `radio2 "off"` is the off subcommand), and forms the fork doesn't
+// have stay denied. Requires the *_test database.
+func TestResolveJhuebertForkCommands(t *testing.T) {
+	t.Parallel()
+	cat := loadRealCatalog(t)
+	for _, tc := range []struct{ typed, want string }{
+		{"filter", "filter.status"},
+		{"filter on", "filter.on"},
+		{"filter add", "filter.add"},
+		{`filter add type=txt text="^RX in place" action=drop`, "filter.add"},
+		{"filter list", "filter.list"},
+		{"filter list 8", "filter.list_from"},
+		{"filter list 8 9", ""},
+		{"filter get 2", "filter.get"},
+		{"filter move 3 0", "filter.move"},
+		{"filter move 3", ""},
+		{"filter del 1", "filter.del"},
+		{"filter clear", "filter.clear"},
+		{"filter bogus", ""},
+		{"filter chan", "filter.chan"},
+		{"filter chan list", "filter.chan_list"},
+		{"filter chan list 4", "filter.chan_list_from"},
+		{"filter chan add #test", "filter.chan_add"},
+		{"filter chan add Private 00112233445566778899aabbccddeeff", "filter.chan_add_psk"},
+		{`filter chan del "My Chan"`, "filter.chan_del"},
+		{"filter chan del My Chan", ""},
+		{"filter ratelimit", "filter.ratelimit"},
+		{"filter ratelimit advert 24", "filter.ratelimit_advert"},
+		{"filter ratelimit clear", "filter.ratelimit_clear"},
+		{"filter stats", "filter.stats"},
+		{"filter stats reset", "filter.stats_reset"},
+
+		{"fleet", "fleet.status"},
+		{"fleet on", "fleet.on"},
+		{"fleet chan set 00112233445566778899aabbccddeeff", "fleet.chan_set"},
+		{"fleet chan clear", "fleet.chan_clear"},
+		{"fleet chan", ""},
+		{"fleet tag", "fleet.tag"},
+		{"fleet tag add north", "fleet.tag_add"},
+		{"fleet reply", "fleet.reply_get"},
+		{"fleet reply 60", "fleet.reply_set"},
+		{"fleet seen", "fleet.seen"},
+		{"fleet seen job1", "fleet.seen_key"},
+		{"fleet forget job1", "fleet.forget"},
+		{"fleet forget all", "fleet.forget_all"},
+
+		{"radio2", "radio2"},
+		{"radio2 status", "radio2.status"},
+		{"radio2 off", "radio2.off"},
+		{`radio2 "off"`, "radio2.off"},
+		{"radio2 915.0,250,10,5", "radio2.preset"},
+		{"radio2 915.0, 250, 10, 5", ""},
+		{"radio2 policy", "radio2.policy_get"},
+		{"radio2 policy both", "radio2.policy_set"},
+		{"radio2 policy same drop", "radio2.policy_split"},
+		{"radio2 advert both", "radio2.advert_set"},
+
+		{"ota", "ota"},
+		{"ota status", "ota.status"},
+		{"ota apply", "ota.apply"},
+		{"ota rollback", "ota.rollback"},
+		{"ota abort", "ota.abort"},
+		{"ota stage 1000 abc v1", ""},
+		{"ota fetch start", ""},
+		{"ota net", ""},
+
+		{"battery", "battery"},
+		{"battery off", "battery.off"},
+		{"battery 3300", "battery.set"},
+		{"battery 3300 3500", "battery.set_resume"},
+
+		{"bot", "bot"},
+		{"bot on", "bot.on"},
+		{`bot name "Test Bot"`, "bot.name"},
+		{"bot name", "bot.name"},
+		{"bot chan #test", "bot.chan"},
+
+		{"clock", "clock"},
+		{"clock mesh", "clock.mesh"},
+		{"clock mesh on", "clock.mesh_on"},
+		{"clock mesh slots 33 5", "clock.mesh_slots"},
+		{"clock mesh tolerance 30 5", "clock.mesh_tolerance"},
+		{"clock mesh slots 33", ""},
+
+		{"get radio.rxps", "get.radio_rxps"},
+		{"set radio.rxps level 6 preamble 16", "set.radio_rxps"},
+		{"get cpu.freq", "get.cpu_freq"},
+		{"set cpu.freq 80", "set.cpu_freq"},
+
+		{"ham on", ""}, // ham mode is not cataloged
+		{"get wifi.pwd", ""},
+	} {
+		got := resolveCommand(tc.typed, cat)
+		gk := ""
+		if got != nil {
+			gk = got.Key
+		}
+		if gk != tc.want {
+			t.Errorf("resolveCommand(%q) = %q, want %q", tc.typed, gk, tc.want)
+		}
+	}
+}
+
+// TestJhuebertForkCommandTiers pins who is offered the fork's commands by
+// default (migration 0067): fleet scripts and firmware flashing are risky;
+// the rest of fleet, `ota abort` and the chat bot stay with the owner; org
+// members get only `battery`. Requires the *_test database.
+func TestJhuebertForkCommandTiers(t *testing.T) {
+	t.Parallel()
+	cat := loadRealCatalog(t)
+	type tier struct{ risky, share, member, admin bool }
+	var (
+		risky     = tier{true, false, false, false}
+		ownerOnly = tier{false, false, false, false}
+		shared    = tier{false, true, false, true}
+		member    = tier{false, true, true, true}
+	)
+	want := map[string]tier{
+		"fleet.chan_set": risky, "fleet.on": risky, "ota.apply": risky, "ota.rollback": risky,
+		"fleet.status": ownerOnly, "fleet.off": ownerOnly, "fleet.forget_all": ownerOnly,
+		"ota.abort": ownerOnly, "bot": ownerOnly, "bot.chan": ownerOnly,
+		"filter.add": shared, "filter.chan_add_psk": shared, "radio2.preset": shared,
+		"ota.status": shared, "battery.set": shared, "clock.mesh_on": shared, "set.radio_rxps": shared,
+		"battery": member,
+	}
+	seen := 0
+	for _, c := range cat {
+		w, ok := want[c.Key]
+		if !ok {
+			continue
+		}
+		seen++
+		got := tier{c.Risky, c.InShareDefault, c.OrgMemberAllowed, c.OrgAdminAllowed}
+		if got != w {
+			t.Errorf("command %q tier = %+v, want %+v", c.Key, got, w)
+		}
+	}
+	if seen != len(want) {
+		t.Errorf("found %d of %d pinned commands in the catalog", seen, len(want))
+	}
+	// The fork's commands — and only they — are marked as needing it: the
+	// quote-aware rows are all fork families, and 0067 added 72.
+	fork := 0
+	for _, c := range cat {
+		switch c.Firmware {
+		case store.FirmwareJhuebert:
+			fork++
+		case store.FirmwareMainline:
+			if c.Tokenizer == store.TokenizerQuoted || c.Feature == "Filter" || c.Feature == "Fleet" || c.Feature == "Bot" {
+				t.Errorf("command %q is a jhuebert fork command but marked %q", c.Key, c.Firmware)
+			}
+		default:
+			t.Errorf("command %q has unknown firmware %q", c.Key, c.Firmware)
+		}
+	}
+	if fork != 72 {
+		t.Errorf("%d commands marked jhuebert, want 72", fork)
+	}
+	// Every fleet and bot command stays out of the default tiers.
+	for _, c := range cat {
+		if (c.Feature == "Fleet" || c.Feature == "Bot") && (c.InShareDefault || c.OrgMemberAllowed || c.OrgAdminAllowed) {
+			t.Errorf("command %q (%s) is offered by default; fleet and bot are owner-only", c.Key, c.Feature)
+		}
+	}
+}

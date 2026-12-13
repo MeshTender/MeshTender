@@ -36,7 +36,17 @@ type Command struct {
 	// fork's own commands, where double quotes group words). The console
 	// counts arguments with it, so it is part of the authorization boundary.
 	Tokenizer string
+	// Firmware is the firmware a command needs: FirmwareMainline (upstream
+	// MeshCore) or FirmwareJhuebert (the jhuebert fork). The console uses it to
+	// show and warn about fork commands; it never gates authorization.
+	Firmware string
 }
+
+// Firmware families (command_catalog.firmware).
+const (
+	FirmwareMainline = "mainline"
+	FirmwareJhuebert = "jhuebert"
+)
 
 // Command tokenizers (command_catalog.tokenizer).
 const (
@@ -45,13 +55,13 @@ const (
 )
 
 const commandCols = `id, key, template, category, args, arity, description, feature, operation, risky,
-	in_share_default, org_member_allowed, org_admin_allowed, tokenizer`
+	in_share_default, org_member_allowed, org_admin_allowed, tokenizer, firmware`
 
 func scanCommand(row pgx.Row) (*Command, error) {
 	var c Command
 	err := row.Scan(&c.ID, &c.Key, &c.Template, &c.Category, &c.Args, &c.Arity, &c.Description,
 		&c.Feature, &c.Operation, &c.Risky,
-		&c.InShareDefault, &c.OrgMemberAllowed, &c.OrgAdminAllowed, &c.Tokenizer)
+		&c.InShareDefault, &c.OrgMemberAllowed, &c.OrgAdminAllowed, &c.Tokenizer, &c.Firmware)
 	if err != nil {
 		return nil, err
 	}
