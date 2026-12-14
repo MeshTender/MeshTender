@@ -1412,7 +1412,7 @@ Redistributed in compiled form. Their notices are reproduced here.
   copyright notice, this list of conditions and the following disclaimer
 - **github.com/aymerick/douceur** v0.2.0 — MIT  
   Copyright (c) 2015 Aymerick JEHANNE
-- **github.com/brianvoe/gofakeit/v7** v7.18.11 — MIT  
+- **github.com/brianvoe/gofakeit/v7** v7.18.12 — MIT  
   COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER  
   Copyright (c) [year] [fullname]
 - **github.com/coder/websocket** v1.8.16 — ISC  
@@ -1429,14 +1429,14 @@ Redistributed in compiled form. Their notices are reproduced here.
   Copyright (c) 2013 Mitchell Hashimoto
 - **github.com/go-webauthn/webauthn** v0.18.2 — BSD-3-Clause  
   Copyright (c) 2025 github.com/go-webauthn/webauthn authors.
-- **github.com/go-webauthn/x** v0.3.1 — BSD-3-Clause  
+- **github.com/go-webauthn/x** v0.4.1 — BSD-3-Clause  
   Copyright (c) 2013-2017 The btcsuite developers  
   Copyright (c) 2014 CloudFlare Inc.  
   Copyright (c) 2015-2024 The Decred developers  
   Copyright (c) 2017 The Lightning Network Developers  
   Copyright (c) 2021-2023 github.com/go-webauthn authors.  
   copyright notice and this permission notice appear in all copies.
-- **github.com/golang-jwt/jwt/v5** v5.3.1 — MIT  
+- **github.com/golang-jwt/jwt/v5** v5.4.0 — MIT  
   Copyright (c) 2012 Dave Grijalva  
   Copyright (c) 2021 golang-jwt maintainers
 - **github.com/google/go-tpm** v0.9.8 — Apache-2.0  
@@ -1483,19 +1483,19 @@ Redistributed in compiled form. Their notices are reproduced here.
   Copyright (c) 2019 Yusuke Inuzuka
 - **go.uber.org/multierr** v1.11.0 — MIT  
   Copyright (c) 2017-2021 Uber Technologies, Inc.
-- **golang.org/x/crypto** v0.60.0 — BSD-3-Clause  
+- **golang.org/x/crypto** v0.61.0 — BSD-3-Clause  
   Copyright 2009 The Go Authors.  
   copyright notice, this list of conditions and the following disclaimer
-- **golang.org/x/net** v0.63.0 — BSD-3-Clause  
+- **golang.org/x/net** v0.65.0 — BSD-3-Clause  
   Copyright 2009 The Go Authors.  
   copyright notice, this list of conditions and the following disclaimer
 - **golang.org/x/sync** v0.25.0 — BSD-3-Clause  
   Copyright 2009 The Go Authors.  
   copyright notice, this list of conditions and the following disclaimer
-- **golang.org/x/sys** v0.50.0 — BSD-3-Clause  
+- **golang.org/x/sys** v0.51.0 — BSD-3-Clause  
   Copyright 2009 The Go Authors.  
   copyright notice, this list of conditions and the following disclaimer
-- **golang.org/x/text** v0.44.0 — BSD-3-Clause  
+- **golang.org/x/text** v0.45.0 — BSD-3-Clause  
   Copyright 2009 The Go Authors.  
   copyright notice, this list of conditions and the following disclaimer
 
@@ -1512,9 +1512,9 @@ Not present in the shipped binary or container. Listed for completeness.
   Copyright (c) 2014 Cenk Altı
 - **github.com/cespare/xxhash/v2** v2.3.0 — MIT  
   Copyright (c) 2016 Caleb Spare
-- **github.com/chromedp/cdproto** v0.161.2 — MIT  
+- **github.com/chromedp/cdproto** v0.161.7 — MIT  
   Copyright (c) 2016-2026 Kenneth Shaw
-- **github.com/chromedp/chromedp** v0.24.6 — MIT  
+- **github.com/chromedp/chromedp** v0.24.8 — MIT  
   Copyright (c) 2016-2026 Kenneth Shaw
 - **github.com/containerd/errdefs** v1.0.0 — Apache-2.0  
   (c) You must retain, in the Source form of any Derivative Works  
@@ -1573,7 +1573,7 @@ Not present in the shipped binary or container. Listed for completeness.
 - **github.com/google/licensecheck** v0.3.1 — BSD-3-Clause  
   Copyright (c) 2019 The Go Authors. All rights reserved.  
   copyright notice, this list of conditions and the following disclaimer
-- **github.com/klauspost/compress** v1.20.4 — Apache-2.0  
+- **github.com/klauspost/compress** v1.20.5 — Apache-2.0  
   (c) You must retain, in the Source form of any Derivative Works  
   Copyright (c) 2011 The Snappy-Go Authors. All rights reserved.  
   Copyright (c) 2012 The Go Authors. All rights reserved.  
@@ -1588,7 +1588,7 @@ Not present in the shipped binary or container. Listed for completeness.
   copyright license to reproduce, prepare Derivative Works of,  
   copyright notice that is included in or attached to the work  
   copyright notice, this list of conditions and the following disclaimer
-- **github.com/magiconair/properties** v1.18.13 — BSD-2-Clause  
+- **github.com/magiconair/properties** v1.19.0 — BSD-2-Clause  
   Copyright (c) 2013-2020, Frank Schroeder
 - **github.com/moby/docker-image-spec** v1.3.1 — Apache-2.0  
   (c) You must retain, in the Source form of any Derivative Works  
@@ -1600,12 +1600,12 @@ Not present in the shipped binary or container. Listed for completeness.
   Copyright [yyyy] [name of copyright owner]  
   copyright license to reproduce, prepare Derivative Works of,  
   copyright notice that is included in or attached to the work
-- **github.com/moby/moby/api** v1.57.0 — Apache-2.0  
+- **github.com/moby/moby/api** v1.57.1 — Apache-2.0  
   (c) You must retain, in the Source form of any Derivative Works  
   Copyright [yyyy] [name of copyright owner]  
   copyright license to reproduce, prepare Derivative Works of,  
   copyright notice that is included in or attached to the work
-- **github.com/moby/moby/client** v0.6.3 — Apache-2.0  
+- **github.com/moby/moby/client** v0.6.4 — Apache-2.0  
   (c) You must retain, in the Source form of any Derivative Works  
   Copyright [yyyy] [name of copyright owner]  
   copyright license to reproduce, prepare Derivative Works of,  
@@ -1616,12 +1616,12 @@ Not present in the shipped binary or container. Listed for completeness.
   Copyright 2013-2018 Docker, Inc.  
   copyright license to reproduce, prepare Derivative Works of,  
   copyright notice that is included in or attached to the work
-- **github.com/moby/sys/sequential** v0.7.0 — Apache-2.0  
+- **github.com/moby/sys/sequential** v0.8.0 — Apache-2.0  
   (c) You must retain, in the Source form of any Derivative Works  
   Copyright [yyyy] [name of copyright owner]  
   copyright license to reproduce, prepare Derivative Works of,  
   copyright notice that is included in or attached to the work
-- **github.com/moby/sys/user** v0.5.0 — Apache-2.0  
+- **github.com/moby/sys/user** v0.5.1 — Apache-2.0  
   (c) You must retain, in the Source form of any Derivative Works  
   Copyright [yyyy] [name of copyright owner]  
   copyright license to reproduce, prepare Derivative Works of,  
@@ -1649,7 +1649,7 @@ Not present in the shipped binary or container. Listed for completeness.
   Copyright 2016 The Linux Foundation.  
   copyright license to reproduce, prepare Derivative Works of,  
   copyright notice that is included in or attached to the work
-- **github.com/shirou/gopsutil/v4** v4.26.10 — BSD-3-Clause  
+- **github.com/shirou/gopsutil/v4** v4.26.11 — BSD-3-Clause  
   Copyright (c) 2009 The Go Authors. All rights reserved.  
   Copyright (c) 2014, WAKAYAMA Shirou  
   copyright notice, this list of conditions and the following disclaimer
@@ -1671,40 +1671,40 @@ Not present in the shipped binary or container. Listed for completeness.
   Copyright [yyyy] [name of copyright owner]  
   copyright license to reproduce, prepare Derivative Works of,  
   copyright notice that is included in or attached to the work
-- **go.opentelemetry.io/auto/sdk** v1.2.1 — Apache-2.0  
+- **go.opentelemetry.io/auto/sdk** v1.2.2 — Apache-2.0  
   (c) You must retain, in the Source form of any Derivative Works  
   Copyright [yyyy] [name of copyright owner]  
   copyright license to reproduce, prepare Derivative Works of,  
   copyright notice that is included in or attached to the work
-- **go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp** v0.72.0 — Apache-2.0  
+- **go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp** v0.73.0 — Apache-2.0  
   (c) You must retain, in the Source form of any Derivative Works  
   Copyright 2009 The Go Authors.  
   Copyright [yyyy] [name of copyright owner]  
   copyright license to reproduce, prepare Derivative Works of,  
   copyright notice that is included in or attached to the work  
   copyright notice, this list of conditions and the following disclaimer
-- **go.opentelemetry.io/otel** v1.47.0 — Apache-2.0  
+- **go.opentelemetry.io/otel** v1.48.0 — Apache-2.0  
   (c) You must retain, in the Source form of any Derivative Works  
   Copyright 2009 The Go Authors.  
   Copyright [yyyy] [name of copyright owner]  
   copyright license to reproduce, prepare Derivative Works of,  
   copyright notice that is included in or attached to the work  
   copyright notice, this list of conditions and the following disclaimer
-- **go.opentelemetry.io/otel/log** v1.47.0 — Apache-2.0  
+- **go.opentelemetry.io/otel/log** v1.48.0 — Apache-2.0  
   (c) You must retain, in the Source form of any Derivative Works  
   Copyright 2009 The Go Authors.  
   Copyright [yyyy] [name of copyright owner]  
   copyright license to reproduce, prepare Derivative Works of,  
   copyright notice that is included in or attached to the work  
   copyright notice, this list of conditions and the following disclaimer
-- **go.opentelemetry.io/otel/metric** v1.47.0 — Apache-2.0  
+- **go.opentelemetry.io/otel/metric** v1.48.0 — Apache-2.0  
   (c) You must retain, in the Source form of any Derivative Works  
   Copyright 2009 The Go Authors.  
   Copyright [yyyy] [name of copyright owner]  
   copyright license to reproduce, prepare Derivative Works of,  
   copyright notice that is included in or attached to the work  
   copyright notice, this list of conditions and the following disclaimer
-- **go.opentelemetry.io/otel/trace** v1.47.0 — Apache-2.0  
+- **go.opentelemetry.io/otel/trace** v1.48.0 — Apache-2.0  
   (c) You must retain, in the Source form of any Derivative Works  
   Copyright 2009 The Go Authors.  
   Copyright [yyyy] [name of copyright owner]  
