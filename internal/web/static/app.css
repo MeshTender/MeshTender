@@ -177,6 +177,44 @@ code.pubkey {
 }
 .console-suggest-item:hover,
 .console-suggest-item.active { background: var(--tblr-active-bg); }
+/* Configure's command list (narrow tab: one command per line, grouped by
+   feature like the admin catalog) and the Command reference modal's table;
+   a click on either fills the command line. */
+.command-list { max-height: 360px; overflow-y: auto; }
+.command-group-name {
+  margin: 0.75rem 0 0.25rem;
+  font-size: 0.75rem;
+  font-weight: var(--tblr-font-weight-bold);
+  text-transform: uppercase;
+  color: var(--tblr-secondary-color);
+}
+.command-list > [data-filter-group]:first-child .command-group-name { margin-top: 0; }
+.command-reference th.command-group-name { padding-top: 1rem; }
+/* A phone has no room for three columns: stack each command with its
+   firmware tag, and what it does underneath. ([hidden] still wins: it's
+   display:none !important.) */
+@media (max-width: 767.98px) {
+  .command-reference thead { display: none; }
+  .command-reference tr[data-filter-item] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+    padding: 0.375rem 0;
+    border-bottom: 1px solid var(--tblr-border-color);
+  }
+  .command-reference tr[data-filter-item] > td { padding: 0; border: 0; }
+  .command-reference tr[data-filter-item] > td:nth-child(2) { order: 3; flex-basis: 100%; padding-inline: 0.5rem; }
+}
+.command-row {
+  padding: 0.25rem 0.5rem;
+  border: 0;
+  border-radius: var(--tblr-border-radius-sm);
+  background: none;
+  color: inherit;
+}
+.command-row:hover,
+.command-row:focus-visible { background: var(--tblr-active-bg); }
 .ev { padding: 0.15rem 0; border-bottom: 1px solid var(--tblr-border-color-translucent); }
 .ev:last-child { border-bottom: none; }
 /* Colors chosen for WCAG AA (≥4.5:1) on the near-black log background:
@@ -184,9 +222,9 @@ code.pubkey {
    so info uses the lighter gray-400 and errors the lighter danger emphasis. */
 .ev-info, .ev-ready, .ev-queued { color: var(--tblr-gray-400); }
 .ev-confirmed { color: var(--tblr-success); font-weight: 600; }
-.ev-heard { color: var(--tblr-success); }
+.ev-heard, .ev-firmware-jhuebert { color: var(--tblr-success); }
 .ev-error, .ev-timeout { color: var(--tblr-danger-text-emphasis); }
-.ev-warning, .ev-denied, .ev-noreply { color: var(--tblr-warning); }
+.ev-warning, .ev-denied, .ev-noreply, .ev-firmware-mainline { color: var(--tblr-warning); }
 .ev-debug { color: var(--tblr-info); word-break: break-all; }
 .ev-sent { color: var(--tblr-azure); }
 .ev-reply, .ev-message { color: var(--tblr-body-color); white-space: pre-wrap; }

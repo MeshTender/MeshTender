@@ -77,7 +77,7 @@ func TestForkCommandWarning(t *testing.T) {
 		t.Errorf("unknown-firmware warning = %q", unknown)
 	}
 	mainline := forkCommandWarning(forkCmd("filter"), store.FirmwareMainline)
-	if !strings.Contains(mainline, `"Unknown command"`) || !strings.Contains(mainline, "will remember") {
+	if !strings.Contains(mainline, `"Unknown command"`) || !strings.Contains(mainline, "official firmware") || !strings.Contains(mainline, "will remember") {
 		t.Errorf("mainline warning = %q", mainline)
 	}
 	noProbe := forkCommandWarning(clockMesh, "")

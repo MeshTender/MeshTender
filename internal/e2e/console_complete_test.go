@@ -29,7 +29,8 @@ func TestE2EConsoleTabCompletion(t *testing.T) {
 		value   = `document.querySelector("#cmdinput").value`
 		listed  = `Array.from(document.querySelectorAll("#cmdsuggest:not([hidden]) code")).map(function (c) { return c.textContent; })`
 		focused = `document.activeElement ? document.activeElement.id : ""`
-		visible = `document.querySelectorAll('[data-testid="allowed-commands"] .chip:not([hidden])').length`
+		// Rendered chips: the filter hides each one's row wrapper, not the chip.
+		visible = `Array.prototype.filter.call(document.querySelectorAll('[data-testid="allowed-commands"] .chip'), function (c) { return c.offsetParent !== null; }).length`
 	)
 	var afterSet, afterShared, afterRepeat, afterOn, afterChip string
 	var repeatChoices, chipArgs []string

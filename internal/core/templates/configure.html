@@ -181,6 +181,7 @@ before anything is sent to it. */}}
     </div>
   </div>
 </div>
+{{template "configure-command-reference" .}}
 
 {{if .ShowConfig}}
 {{template "map-styles"}}
@@ -209,16 +210,49 @@ a reload or a shared link opens the same one. Data: dict Pane, Label, Active. */
 <li class="nav-item" role="presentation"><a class="nav-link{{if eq .Active .Pane}} active{{end}}" href="?pane={{.Pane}}" data-bs-toggle="tab" data-bs-target="#pane-{{.Pane}}" data-pane="{{.Pane}}" role="tab" aria-controls="pane-{{.Pane}}" aria-selected="{{if eq .Active .Pane}}true{{else}}false{{end}}" data-testid="pane-{{.Pane}}">{{.Label}}</a></li>
 {{end}}
 
-{{/* ======== Commands: what this user may send, to fill the command line. ======== */}}
+{{/* ======== Commands: what this user may send, to fill the command line. ========
+The tab is the narrow right-hand column, so it lists just the commands (what
+each does is on hover); the Command reference modal shows them with their
+descriptions. Both are filtered by listfilter.js and filled into the command line
+by console.js on click (any .chip[data-template]). */}}
 {{define "configure-commands"}}
 <div class="card-body" data-testid="allowed-commands">
   {{if .Commands}}
   <p class="small text-secondary">Click one to fill it in. Red ones can lock you out of the repeater or take it off the air. Over USB you can also type any other command.</p>
   <div data-filter-root>
-    <input type="search" class="form-control form-control-sm mb-2" placeholder="Filter commands" aria-label="Filter commands" data-filter-search data-testid="command-filter">
-    <div class="d-flex flex-wrap gap-1" style="max-height:360px;overflow-y:auto">
-      {{range .Commands}}
-      <button type="button" class="chip btn btn-sm{{if .Risky}} btn-outline-danger{{end}}" data-template="{{.Template}}" data-description="{{or .Description .Args}}" title="{{or .Description .Args}}" data-filter-item data-name="{{.Template}} {{.Description}} {{.Args}}">{{.Template}}</button>
+    <div class="d-flex gap-2 mb-2">
+      <input type="search" class="form-control form-control-sm" placeholder="Filter commands" aria-label="Filter commands" data-filter-search data-testid="command-filter">
+      <button type="button" class="btn btn-sm text-nowrap flex-shrink-0" data-bs-toggle="modal" data-bs-target="#command-reference" data-testid="open-command-reference">Command reference</button>
+    </div>
+    {{/* The jhuebert fork's commands only work on repeaters running it. Until a
+    reply shows this one does (Firmware, learned in console_firmware.go), they're
+    marked with a dot and this legend explains it; console.js drops both live
+    when a reply settles it. */}}
+    {{if .HasForkCommands}}
+    <div data-testid="fork-legend"{{if eq .Firmware "jhuebert"}} hidden{{end}}>
+      <p class="small text-secondary d-flex align-items-baseline gap-2 mb-2">
+        <span class="status-dot status-purple flex-shrink-0" aria-hidden="true"></span>
+        <span>
+          <span data-testid="fork-note-unknown"{{if eq .Firmware "mainline"}} hidden{{end}}>MeshTender hasn't seen which firmware this repeater runs yet.</span>
+          <span data-testid="fork-note-mainline"{{if ne .Firmware "mainline"}} hidden{{end}}>This repeater has answered "Unknown command" to a jhuebert fork command, so it probably runs the official firmware.</span>
+          Commands with a dot need a different fork.
+        </span>
+      </p>
+    </div>
+    {{end}}
+    <div class="command-list" data-testid="command-list">
+      {{range .CommandGroups}}
+      <div data-filter-group>
+        <div class="command-group-name">{{.Name}}</div>
+        {{range .Commands}}
+        <div data-filter-item data-name="{{.Template}} {{.Description}} {{.Args}}">
+          <button type="button" class="chip command-row d-flex w-100 text-start align-items-center gap-2" data-template="{{.Template}}" data-description="{{or .Description .Args}}" title="{{or .Description .Args}}">
+            <code class="text-truncate{{if .Risky}} text-danger{{end}}">{{.Template}}</code>
+            {{if eq .Firmware "jhuebert"}}<span class="status-dot status-purple ms-auto flex-shrink-0" data-fork-dot title="Needs a different fork of the repeater firmware. The command reference says which." aria-label="needs a different fork"{{if eq $.Firmware "jhuebert"}} hidden{{end}}></span>{{end}}
+          </button>
+        </div>
+        {{end}}
+      </div>
       {{end}}
     </div>
     <p class="text-secondary small mb-0 mt-2" data-filter-empty hidden>No command matches.</p>
@@ -227,6 +261,53 @@ a reload or a shared link opens the same one. Data: dict Pane, Label, Active. */
   <p class="text-secondary mb-0">No commands allowed here yet.</p>
   {{end}}
 </div>
+{{end}}
+
+{{/* configure-command-reference is the wide modal listing every command this
+user may send with what it does. A click fills the command line and closes it
+(data-bs-dismiss; console.js puts focus back in the command line). It sits
+outside the cards, as a modal must. */}}
+{{define "configure-command-reference"}}
+{{if .Commands}}
+<div class="modal modal-blur fade" id="command-reference" tabindex="-1" aria-labelledby="command-reference-title" aria-hidden="true" data-testid="command-reference">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title" id="command-reference-title">Command reference</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body" data-filter-root>
+        <p class="text-secondary">Every command you may send to this repeater. Click one to fill it in. Red ones can lock you out of the repeater or take it off the air.</p>
+        <input type="search" class="form-control mb-3" placeholder="Filter commands" aria-label="Filter commands" data-filter-search data-testid="reference-filter">
+        <div class="table-responsive">
+          <table class="table table-sm table-vcenter command-reference">
+            <thead>
+              <tr><th>Command</th><th>What it does</th><th>Firmware</th></tr>
+            </thead>
+            {{range .CommandGroups}}
+            <tbody data-filter-group>
+              <tr><th colspan="3" class="command-group-name">{{.Name}}</th></tr>
+              {{range .Commands}}
+              <tr data-filter-item data-name="{{.Template}} {{.Description}} {{.Args}}">
+                <td class="text-nowrap">
+                  <button type="button" class="chip command-row text-start" data-template="{{.Template}}" data-description="{{or .Description .Args}}" data-bs-dismiss="modal">
+                    <code{{if .Risky}} class="text-danger"{{end}}>{{.Template}}</code>
+                  </button>
+                </td>
+                <td class="text-secondary">{{.Description}}{{if and .Args .Description}} <span class="small">({{.Args}})</span>{{else if .Args}}{{.Args}}{{end}}</td>
+                <td class="text-nowrap">{{if eq .Firmware "jhuebert"}}<span class="badge bg-purple-lt">jhuebert fork</span>{{else}}<span class="text-secondary small">Official</span>{{end}}</td>
+              </tr>
+              {{end}}
+            </tbody>
+            {{end}}
+          </table>
+        </div>
+        <p class="text-secondary mb-0" data-filter-empty hidden>No command matches.</p>
+      </div>
+    </div>
+  </div>
+</div>
+{{end}}
 {{end}}
 
 {{/* ======== Organization configuration (console-config.js). ======== */}}

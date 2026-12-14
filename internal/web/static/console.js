@@ -10,6 +10,21 @@
   if (!form || !input) return;
   const conn = () => window.MeshConsole;
 
+  // Picking a command in the reference modal closes it (data-bs-dismiss), and
+  // Bootstrap then hands focus back to the button that opened it: put it in the
+  // command line instead, where the picked command now waits.
+  const reference = document.getElementById("command-reference");
+  let picked = false;
+  if (reference) {
+    reference.addEventListener("click", (e) => {
+      if (e.target instanceof Element && e.target.closest(".chip")) picked = true;
+    });
+    reference.addEventListener("hidden.bs.modal", () => {
+      if (picked) input.focus();
+      picked = false;
+    });
+  }
+
   // Chips fill the input (even with nothing connected: it's how you browse them).
   document.querySelectorAll(".chip").forEach((c) => {
     c.addEventListener("click", () => {
@@ -74,6 +89,20 @@
     if (state === "location") {
       const b = document.querySelector('[data-testid="location-banner"]');
       if (b) b.hidden = true;
+    }
+    // A reply just settled which firmware the repeater runs (console_firmware.go):
+    // once it's known to run the jhuebert fork its commands need no marking, so
+    // drop the dots and their legend; an answer like mainline's brings them back
+    // with the legend saying so.
+    if (state === "firmware-jhuebert" || state === "firmware-mainline") {
+      const fork = state === "firmware-jhuebert";
+      document.querySelectorAll("[data-fork-dot]").forEach((d) => { d.hidden = fork; });
+      const legend = document.querySelector('[data-testid="fork-legend"]');
+      const unknownNote = document.querySelector('[data-testid="fork-note-unknown"]');
+      const mainlineNote = document.querySelector('[data-testid="fork-note-mainline"]');
+      if (legend) legend.hidden = fork;
+      if (unknownNote) unknownNote.hidden = true;
+      if (mainlineNote) mainlineNote.hidden = fork;
     }
   });
 })();

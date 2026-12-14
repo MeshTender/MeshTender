@@ -11,6 +11,9 @@ import (
 // before sending one to a repeater that may not (store.Repeater.FirmwareFamily).
 // None of this gates authorization: a command resolves and is permitted exactly
 // as before, whatever the record says.
+//
+// "Mainline" (store.FirmwareMainline) is upstream MeshCore; what users read
+// calls it the official firmware.
 
 // forkProbeWords are the jhuebert fork's command families whose replies tell
 // the two firmwares apart. Mainline has nothing matching these words, so its
@@ -65,7 +68,7 @@ func forkCommandWarning(cmd *store.Command, family string) string {
 	var b strings.Builder
 	b.WriteString("This command comes from the jhuebert fork of the repeater firmware")
 	if family == store.FirmwareMainline {
-		b.WriteString(`, and this repeater has answered "Unknown command" to one before, so it probably runs mainline firmware.`)
+		b.WriteString(`, and this repeater has answered "Unknown command" to one before, so it probably runs the official firmware.`)
 	} else {
 		b.WriteString(", and MeshTender doesn't know yet whether this repeater runs it.")
 	}
@@ -86,4 +89,15 @@ func firmwareStatus(family string) (state, message string) {
 		return "firmware-jhuebert", "This repeater runs the jhuebert fork, so MeshTender will list the fork's commands for it from now on."
 	}
 	return "firmware-mainline", `This repeater answered "Unknown command", so it isn't running the jhuebert fork. MeshTender will stop listing the fork's commands for it.`
+}
+
+// hasForkCommands reports whether any of cmds needs the jhuebert fork, so the
+// command list knows whether it needs the legend for the dot marking them.
+func hasForkCommands(cmds []*store.Command) bool {
+	for _, c := range cmds {
+		if c.Firmware == store.FirmwareJhuebert {
+			return true
+		}
+	}
+	return false
 }

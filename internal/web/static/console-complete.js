@@ -80,8 +80,14 @@
   var list = document.getElementById("cmdsuggest");
   if (!input || !list) return;
 
+  // Each command is listed twice (the tab and the reference modal): keep one.
+  var seen = {};
   var commands = Array.prototype.map.call(document.querySelectorAll(".chip[data-template]"), function (c) {
     return { template: String(c.dataset.template || ""), description: String(c.dataset.description || "") };
+  }).filter(function (c) {
+    if (seen[c.template]) return false;
+    seen[c.template] = true;
+    return true;
   });
   var templates = commands.map(function (c) { return c.template; });
   var describe = {};

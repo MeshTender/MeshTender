@@ -11,6 +11,8 @@
 //                                    ("repeater" vs "repeater shared")
 //   - [data-filter-flag="bar"]       a checkbox; when checked, only items with [data-bar="1"] show
 //   - [data-filter-item]             a list item (row/card/list-group-item); hidden when it doesn't match
+//   - [data-filter-group]            optional wrapper of items (with its heading); hidden when none
+//                                    of the items inside it match, so an emptied heading goes too
 //   - [data-filter-empty]            optional element shown only when nothing matches
 //   - [data-filter-sort]             optional <select> reordering the items: an option's value names
 //                                    an item attribute [data-sort-KEY], "KEY" ascending or "KEY:desc";
@@ -27,6 +29,7 @@
     var selects = Array.prototype.slice.call(root.querySelectorAll("[data-filter-key]"));
     var flags = Array.prototype.slice.call(root.querySelectorAll("[data-filter-flag]"));
     var items = Array.prototype.slice.call(root.querySelectorAll("[data-filter-item]"));
+    var groups = Array.prototype.slice.call(root.querySelectorAll("[data-filter-group]"));
     var empty = root.querySelector("[data-filter-empty]");
     var sorter = root.querySelector("[data-filter-sort]");
 
@@ -59,6 +62,11 @@
         var show = matches(item);
         item.hidden = !show;
         if (show) visible++;
+      });
+      groups.forEach(function (group) {
+        group.hidden = !Array.prototype.some.call(group.querySelectorAll("[data-filter-item]"), function (item) {
+          return !item.hidden;
+        });
       });
       if (empty) empty.hidden = visible !== 0;
     }
