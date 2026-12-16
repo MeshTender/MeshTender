@@ -283,6 +283,7 @@ except users with credentials, passkeys, sessions, and the server identity. (Bot
 > identity export (which stays sealed under this key).
 
 Cross-host cookie and session rules are documented in [`docs/auth-cross-host.md`](docs/auth-cross-host.md).
+How outside apps connect to organizations (OAuth, the API, and registering one) is documented in [`docs/integrations.md`](docs/integrations.md).
 
 ## Tests
 
