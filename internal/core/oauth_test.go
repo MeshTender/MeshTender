@@ -96,11 +96,11 @@ func (f oauthFixture) approve(t *testing.T, sess *http.Cookie, org string) *url.
 // token calls the token endpoint as the integration.
 func (f oauthFixture) token(t *testing.T, form url.Values, clientID, secret string) (*http.Response, map[string]any) {
 	t.Helper()
-	req, err := http.NewRequest(http.MethodPost, f.ts.URL+oauthTokenPath, strings.NewReader(form.Encode()))
+	req, err := http.NewRequest(http.MethodPost, f.ts.URL+"/oauth/token", strings.NewReader(form.Encode()))
 	if err != nil {
 		t.Fatal(err)
 	}
-	req.Host = f.h.app
+	req.Host = f.h.api
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	if clientID != "" {
 		req.SetBasicAuth(url.QueryEscape(clientID), url.QueryEscape(secret))
@@ -171,9 +171,9 @@ func TestOAuthRoundTrip(t *testing.T) {
 
 	// The integration can end the grant itself.
 	revoke := func(secret string) int {
-		req, _ := http.NewRequest(http.MethodPost, f.ts.URL+oauthRevokePath,
+		req, _ := http.NewRequest(http.MethodPost, f.ts.URL+"/oauth/revoke",
 			strings.NewReader(url.Values{"token": {access}}.Encode()))
-		req.Host = f.h.app
+		req.Host = f.h.api
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		req.SetBasicAuth(f.i.ClientID, secret)
 		resp, err := noRedirect().Do(req)
@@ -371,5 +371,41 @@ func TestOAuthConsentAllowsTheRedirect(t *testing.T) {
 	_ = resp.Body.Close()
 	if csp := resp.Header.Get("Content-Security-Policy"); !strings.Contains(csp, "form-action https://meshcoord.example ") {
 		t.Errorf("consent CSP doesn't allow the redirect: %s", csp)
+	}
+}
+
+// TestAPIHostIsSeparate: integrations' server-to-server endpoints are only on
+// the API host, which answers in JSON, sets no cookies and nothing cacheable;
+// the consent screen is only on the app host.
+func TestAPIHostIsSeparate(t *testing.T) {
+	t.Parallel()
+	f := newOAuthFixture(t)
+
+	resp := post(t, f.ts, f.h.app, "/oauth/token", url.Values{"grant_type": {"authorization_code"}})
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusNotFound {
+		t.Errorf("token endpoint on the app host = %d, want 404", resp.StatusCode)
+	}
+	resp = do(t, f.ts, f.h.api, oauthAuthorizePath+"?"+f.params().Encode(), f.sess)
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusNotFound {
+		t.Errorf("consent screen on the API host = %d, want 404", resp.StatusCode)
+	}
+
+	for _, path := range []string{"/nope", "/oauth/token"} {
+		resp := do(t, f.ts, f.h.api, path, f.sess)
+		var body map[string]any
+		err := json.NewDecoder(resp.Body).Decode(&body)
+		_ = resp.Body.Close()
+		if err != nil || body["error"] == nil || resp.Header.Get("Content-Type") != "application/json" {
+			t.Errorf("GET %s on the API host: %v %v, want a JSON error", path, body, err)
+		}
+		if len(resp.Cookies()) != 0 {
+			t.Errorf("GET %s on the API host set cookies: %v", path, resp.Cookies())
+		}
+		h := resp.Header
+		if h.Get("Cache-Control") != "no-store" || h.Get("Content-Security-Policy") != "default-src 'none'; frame-ancestors 'none'" {
+			t.Errorf("GET %s on the API host headers: %v", path, h)
+		}
 	}
 }

@@ -151,6 +151,7 @@ type e2eServer struct {
 	appURL  string // https://app.<browserHost>:PORT  — the product surface
 	authURL string // https://auth.<browserHost>:PORT — sign-in + account
 	rootURL string // https://root.<browserHost>:PORT — public discovery
+	apiURL  string // https://api.<browserHost>:PORT  — integrations' server-to-server calls
 	// mail captures what the app would have sent. Account-recovery tests read the
 	// links out of it, which is the only way to drive those flows the way a real
 	// recipient does — the token exists nowhere else in plaintext.
@@ -197,6 +198,7 @@ var recoveryLinkRe = regexp.MustCompile(`https?://[^/\s]+(/(?:verify-email|reset
 func appHost() string  { return "app." + browserHost() }
 func authHost() string { return "auth." + browserHost() }
 func rootHost() string { return "root." + browserHost() }
+func apiHost() string  { return "api." + browserHost() }
 
 // newE2EServer stands up the app over HTTPS (a self-signed cert) on a 0.0.0.0
 // listener so the browser container can connect back to it, across all three
@@ -259,7 +261,7 @@ func newE2EServer(t *testing.T) *e2eServer {
 	}
 	t.Cleanup(authSvc.Close)
 	srv, err := core.NewServer(st, authSvc, idSvc, &config.Config{
-		PrimaryHost: appHost(), AuthHost: authHost(), RootHost: rootHost(), Secure: true,
+		PrimaryHost: appHost(), AuthHost: authHost(), RootHost: rootHost(), APIHost: apiHost(), Secure: true,
 		FirmwareHost: firmwareHostAddr, // see startFirmwareHost
 		MasterKey:    masterKey,
 	})
@@ -283,6 +285,7 @@ func newE2EServer(t *testing.T) *e2eServer {
 		appURL:  origin(appHost()),
 		authURL: origin(authHost()),
 		rootURL: origin(rootHost()),
+		apiURL:  origin(apiHost()),
 		mail:    sender,
 	}
 }

@@ -13,6 +13,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/MeshTender/MeshTender/internal/api"
 	"github.com/MeshTender/MeshTender/internal/auth"
 	"github.com/MeshTender/MeshTender/internal/buildinfo"
 	"github.com/MeshTender/MeshTender/internal/config"
@@ -157,7 +158,7 @@ func NewServer(st *store.Store, authSvc *auth.Service, idSvc *identity.Service, 
 	// wrapped by marketing's custom-domain interceptor (it serves verified hosts'
 	// public org pages).
 	appHandler := mkH.CustomDomain(app.appRouter())
-	handler := web.WithLiveReload(cfg.LiveReload, web.Dispatcher(cfg, authH.Routes(), mkH.Routes(), appHandler))
+	handler := web.WithLiveReload(cfg.LiveReload, web.Dispatcher(cfg, authH.Routes(), mkH.Routes(), api.New(st, cfg).Routes(), appHandler))
 	return &Server{handler: handler, app: app, csp: csp}, nil
 }
 
@@ -206,12 +207,6 @@ func (s *Handlers) appRouter() chi.Router {
 	// Install manifests hold nothing but public catalog data, and esp-web-tools
 	// fetches them on its own; no session needed.
 	r.Get("/firmware/{env}/manifest.json", s.firmwareManifest)
-	// The integrations' server-to-server OAuth calls authenticate as the
-	// client, never with a session. Throttled per IP: a real integration makes
-	// one call per connection, so a burst is only ever guessing.
-	oauthLimit := web.NewRateLimiter(20, 3*time.Second)
-	r.With(oauthLimit.Middleware).Post(oauthTokenPath, s.handleToken)
-	r.With(oauthLimit.Middleware).Post(oauthRevokePath, s.handleRevoke)
 	// Branded 404 for unrouted paths. Run it through the session middleware so the
 	// page chrome reflects the signed-in user (the renderer reads the session).
 	r.NotFound(s.withSession(s.NotFound))

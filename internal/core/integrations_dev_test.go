@@ -93,6 +93,12 @@ func TestRegisterAndLookAfterAnIntegration(t *testing.T) {
 		t.Fatalf("register = %d %q", resp.StatusCode, resp.Header.Get("Location"))
 	}
 	clientID, page := m[1], loc.Path
+	// It says where to send people and where its server calls.
+	if body := readBody(t, do(t, ts, h.auth, page, sso)); !strings.Contains(body, "app.localhost:") ||
+		!strings.Contains(body, "/oauth/authorize<") || !strings.Contains(body, testAPIHost+":") ||
+		!strings.Contains(body, "/oauth/token<") || !strings.Contains(body, "/oauth/revoke<") {
+		t.Fatalf("the integration page doesn't list its endpoints:\n%s", body)
+	}
 	i, err := st.GetIntegrationByClientID(ctx, clientID)
 	if err != nil || i.Status != store.IntegrationPending ||
 		strings.Join(i.RedirectURIs, " ") != "https://meshcoord.example/oauth/callback http://localhost:3000/cb" {

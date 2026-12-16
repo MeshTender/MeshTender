@@ -69,7 +69,7 @@ var testMasterKey = [32]byte{
 func testConfig() *config.Config {
 	return &config.Config{
 		PrimaryHost: testAppHost, AuthHost: testAuthHost,
-		RootHost: testRootHost, WWWHost: testWWWHost,
+		RootHost: testRootHost, WWWHost: testWWWHost, APIHost: testAPIHost,
 		// Reserved TLD: nothing resolves, so only a test that points it at
 		// its own fake firmware host ever fetches from it.
 		FirmwareHost: "firmware.invalid",

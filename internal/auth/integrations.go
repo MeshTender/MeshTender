@@ -143,6 +143,7 @@ func (s *Handlers) renderIntegration(w http.ResponseWriter, r *http.Request, i s
 		"NewSecret":    newSecret,
 		"Scopes":       store.ScopesNamed(i.AllowedScopes),
 		"MaxRedirects": store.MaxRedirectURIs,
+		"Endpoints":    s.oauthEndpoints(r),
 	})
 }
 
@@ -249,5 +250,20 @@ func validIntegrationURL(s string) bool {
 		return host == "localhost" || (ip != nil && ip.IsLoopback())
 	default:
 		return false
+	}
+}
+
+// oauthEndpoint is one of the URLs an integration calls, for its developer.
+type oauthEndpoint struct{ Name, URL string }
+
+// oauthEndpoints are the URLs an integration needs: the consent screen on the
+// app host, where org admins are signed in, and the token and revocation
+// endpoints on the API host, which its server calls.
+func (s *Handlers) oauthEndpoints(r *http.Request) []oauthEndpoint {
+	app, api := s.Origin(r, s.Cfg.PrimaryHost), s.Origin(r, s.Cfg.APIHost)
+	return []oauthEndpoint{
+		{"Authorization", app + "/oauth/authorize"},
+		{"Token", api + "/oauth/token"},
+		{"Revocation", api + "/oauth/revoke"},
 	}
 }

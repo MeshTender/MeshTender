@@ -55,6 +55,11 @@ type Config struct {
 	// "www." + RootHost when RootHost is set.
 	WWWHost string
 
+	// APIHost serves integrations' server-to-server calls: the OAuth token and
+	// revocation endpoints and the bearer-token API (e.g. "api.meshtender.com").
+	// It has no sessions and serves only JSON. Defaults to "api." + RootHost.
+	APIHost string
+
 	// FirmwareHost serves MeshTender's observer firmware (e.g.
 	// "firmware.meshtender.com"): its index.json lists the builds members can
 	// install from the browser, and the images it names must be on this same
@@ -158,6 +163,7 @@ func Load() (*Config, error) {
 		AuthHost:       os.Getenv("MESHTENDER_AUTH_HOST"),
 		RootHost:       os.Getenv("MESHTENDER_ROOT_HOST"),
 		WWWHost:        os.Getenv("MESHTENDER_WWW_HOST"),
+		APIHost:        os.Getenv("MESHTENDER_API_HOST"),
 		FirmwareHost:   os.Getenv("MESHTENDER_FIRMWARE_HOST"),
 		TLSCert:        os.Getenv("MESHTENDER_TLS_CERT"),
 		TLSKey:         os.Getenv("MESHTENDER_TLS_KEY"),
@@ -202,6 +208,12 @@ func Load() (*Config, error) {
 	}
 	if c.WWWHost == "" {
 		c.WWWHost = "www." + c.RootHost
+	}
+	if c.APIHost == "" {
+		c.APIHost = "api." + c.RootHost
+	}
+	if err := validHostname(c.APIHost); err != nil {
+		return nil, fmt.Errorf("MESHTENDER_API_HOST: %w", err)
 	}
 	if c.FirmwareHost == "" {
 		return nil, fmt.Errorf("MESHTENDER_FIRMWARE_HOST is required")

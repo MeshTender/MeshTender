@@ -44,7 +44,7 @@
   <div class="card-header">
     <div>
       <h2 class="card-title">Credentials</h2>
-      <p class="card-subtitle">Your app sends these to MeshTender's token endpoint. Keep the secret on your server, never in a browser or a mobile app.</p>
+      <p class="card-subtitle">Your app sends people to the authorization URL, then its server calls the token URL with these. Keep the secret on your server, never in a browser or a mobile app.</p>
     </div>
   </div>
   <div class="card-body">
@@ -55,6 +55,16 @@
         <button type="button" class="btn" data-copy-prev>{{template "icon-copy" ""}}Copy</button>
       </div>
     </div>
+
+    {{range .Endpoints}}
+    <div class="mb-3">
+      <div class="form-label">{{.Name}} URL</div>
+      <div class="input-group">
+        <code class="form-control font-monospace text-break" data-testid="integration-endpoint">{{.URL}}</code>
+        <button type="button" class="btn" data-copy-prev>{{template "icon-copy" ""}}Copy</button>
+      </div>
+    </div>
+    {{end}}
 
     {{if .NewSecret}}
     <div class="alert alert-success mb-3" role="status">

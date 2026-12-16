@@ -19,10 +19,11 @@ const (
 	testAppHost  = "app.localhost"
 	testRootHost = "localhost"
 	testWWWHost  = "www.localhost"
+	testAPIHost  = "api.localhost"
 )
 
 // hostEnv holds the host:port for each surface of a split-host test server.
-type hostEnv struct{ auth, app, root, www string }
+type hostEnv struct{ auth, app, root, www, api string }
 
 // splitServer stands up a server in full split-host mode (root/www/auth/app)
 // against the test database, returning the store and the per-surface host:port.
@@ -95,7 +96,7 @@ func splitServerWith(t *testing.T, mailEnabled bool, cfg *config.Config) (*store
 	ts := serveTest(t, srv.Handler())
 	port := mustURL(t, ts.URL).Port()
 	hp := func(h string) string { return h + ":" + port }
-	return st, ctx, ts, hostEnv{auth: hp(testAuthHost), app: hp(testAppHost), root: hp(testRootHost), www: hp(testWWWHost)}, sender
+	return st, ctx, ts, hostEnv{auth: hp(testAuthHost), app: hp(testAppHost), root: hp(testRootHost), www: hp(testWWWHost), api: hp(testAPIHost)}, sender
 }
 
 // serveTest starts an httptest server for the test and closes it at cleanup.

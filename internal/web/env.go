@@ -551,16 +551,18 @@ func RedirectErr(w http.ResponseWriter, r *http.Request, path, msg string) {
 	RedirectFlash(w, r, path, "error", msg)
 }
 
-// Dispatcher routes by hostname across the three surfaces: the auth host, the
-// root (public discovery) host, and — for everything else, including custom org
-// domains — the app host. AuthHost and RootHost are always configured (see
-// config.Load); the WWWHost redirect is optional.
-func Dispatcher(cfg *config.Config, authH, rootH, appH http.Handler) http.Handler {
+// Dispatcher routes by hostname across the surfaces: the auth host, the root
+// (public discovery) host, the API host, and — for everything else, including
+// custom org domains — the app host. AuthHost and RootHost are always
+// configured (see config.Load); the WWWHost redirect is optional.
+func Dispatcher(cfg *config.Config, authH, rootH, apiH, appH http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		host := HostWithoutPort(r.Host)
 		switch {
 		case strings.EqualFold(host, cfg.AuthHost):
 			authH.ServeHTTP(w, r)
+		case cfg.APIHost != "" && strings.EqualFold(host, cfg.APIHost):
+			apiH.ServeHTTP(w, r)
 		case strings.EqualFold(host, cfg.RootHost):
 			rootH.ServeHTTP(w, r)
 		case cfg.WWWHost != "" && strings.EqualFold(host, cfg.WWWHost):

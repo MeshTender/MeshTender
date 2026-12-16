@@ -10,15 +10,22 @@ import (
 // must run after CaptureRemoteAddr (which preserved the true TCP peer) and sets
 // r.RemoteAddr to the resolved client IP so ClientIP and downstream code see it.
 func (e *Env) resolveClientIP(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		r.RemoteAddr = ClientIPFrom(
-			RawRemoteAddr(r),
-			r.Header.Get("X-Forwarded-For"),
-			r.Header.Get("X-Real-IP"),
-			e.Cfg.TrustedProxies,
-		)
-		next.ServeHTTP(w, r)
-	})
+	return clientIPResolver(e.Cfg.TrustedProxies)(next)
+}
+
+// clientIPResolver is resolveClientIP for a surface without an Env (the API host).
+func clientIPResolver(trusted []*net.IPNet) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			r.RemoteAddr = ClientIPFrom(
+				RawRemoteAddr(r),
+				r.Header.Get("X-Forwarded-For"),
+				r.Header.Get("X-Real-IP"),
+				trusted,
+			)
+			next.ServeHTTP(w, r)
+		})
+	}
 }
 
 // ClientIPFrom resolves the real client IP from the connecting peer and the

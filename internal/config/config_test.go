@@ -19,6 +19,7 @@ func validEnv(t *testing.T) {
 	t.Setenv("MESHTENDER_AUTH_HOST", "auth.example.dev")
 	t.Setenv("MESHTENDER_ROOT_HOST", "example.dev")
 	t.Setenv("MESHTENDER_WWW_HOST", "")
+	t.Setenv("MESHTENDER_API_HOST", "")
 	t.Setenv("MESHTENDER_FIRMWARE_HOST", "firmware.example.dev")
 	// Blanked explicitly so an ambient .env can't switch mail on underneath a test
 	// that says nothing about it.
@@ -141,6 +142,10 @@ func TestLoadSplitHost(t *testing.T) {
 	// WWWHost defaults to www.<RootHost> when unset.
 	if c.WWWHost != "www.example.dev" {
 		t.Fatalf("WWWHost = %q, want www.example.dev", c.WWWHost)
+	}
+	// So does APIHost, to api.<RootHost>.
+	if c.APIHost != "api.example.dev" {
+		t.Fatalf("APIHost = %q, want api.example.dev", c.APIHost)
 	}
 	// https origin ⇒ Secure.
 	if !c.Secure {

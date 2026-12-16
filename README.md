@@ -215,7 +215,7 @@ and validate with `mise run e2e`.
 
 ## Running locally
 
-One process serves all hosts (root, www, auth, app) on one port. Dev can't use `*.localhost` —
+One process serves all hosts (root, www, auth, app, api) on one port. Dev can't use `*.localhost` —
 `localhost` is a public suffix, so a WebAuthn RP ID of `localhost` is rejected from a subdomain and
 passkeys won't work — so dev uses a real registrable domain whose subdomains resolve to `127.0.0.1`,
 with a locally-trusted [mkcert](https://github.com/FiloSottile/mkcert) certificate. `.env.example`
@@ -270,6 +270,7 @@ except users with credentials, passkeys, sessions, and the server identity. (Bot
 | `MESHTENDER_ADDR` | listen address (default `:8080`) |
 | `MESHTENDER_ROOT_HOST` / `_AUTH_HOST` | host topology — **required** (root = public discovery, auth = sign-in); the server refuses to start without both |
 | `MESHTENDER_PRIMARY_HOST` / `_WWW_HOST` | app host and the www→root redirector (`_WWW_HOST` defaults to `www.` + root) |
+| `MESHTENDER_API_HOST` | integrations' OAuth token endpoint and bearer-token API, JSON only with no sessions (defaults to `api.` + root) |
 | `MESHTENDER_TLS_CERT` / `_TLS_KEY` | cert/key for in-process HTTPS (see mkcert above); omit only behind a TLS-terminating proxy |
 | `MESHTENDER_RP_ID` / `_RP_ORIGIN` / `_RP_NAME` | WebAuthn relying-party settings (must line up with the hosts) |
 | `MESHTENDER_TRUSTED_PROXIES` | proxies whose `X-Forwarded-For`/`X-Real-IP` are trusted when resolving the client IP — comma-separated CIDRs/IPs, or `private` for the RFC1918/link-local/ULA ranges. Loopback is always trusted. Verify with the admin **Reverse proxy test** page. |
