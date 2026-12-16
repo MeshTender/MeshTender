@@ -371,6 +371,8 @@ func (s *Handlers) appRouter() chi.Router {
 			r.Post("/orgs/{id}/relays", s.handleCreateRelay)
 			r.Post("/orgs/{id}/relays/{fid}", s.handleUpdateRelay)
 			r.Post("/orgs/{id}/relays/{fid}/delete", s.handleDeleteRelay)
+			r.Post("/orgs/{id}/integrations/{clientID}/connect", s.handleConnectIntegration)
+			r.Post("/orgs/{id}/integrations/{gid}/disconnect", s.handleDisconnectIntegration)
 			// Custom org domains are hidden for now — the hosting/TLS infrastructure
 			// isn't in place yet. Leave the handlers in tree but don't expose them.
 			// r.Post("/orgs/{id}/domains", s.handleAddOrgDomain)

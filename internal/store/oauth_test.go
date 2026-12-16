@@ -300,3 +300,55 @@ func TestOrgPublicID(t *testing.T) {
 		t.Errorf("another integration got id %q, the first got %q", g.OrgPublicID, first.OrgPublicID)
 	}
 }
+
+// TestOrgConnections: an org's settings list what it has connected and what it
+// could connect, and an admin there can end a grant.
+func TestOrgConnections(t *testing.T) {
+	t.Parallel()
+	f := newOAuthFixture(t)
+	other := mustIntegration(t, f.st, mustUser(t, f.st, f.ctx, "odev3"), "Another App", testRedirect)
+	if err := f.st.ApproveIntegration(f.ctx, other.ID, f.admin, []string{ScopeOrgRepeatersRead}); err != nil {
+		t.Fatal(err)
+	}
+	mustIntegration(t, f.st, mustUser(t, f.st, f.ctx, "odev4"), "Still Pending", testRedirect)
+
+	names := func(is []Integration) []string {
+		var out []string
+		for _, i := range is {
+			out = append(out, i.Name)
+		}
+		return out
+	}
+	can, err := f.st.ListConnectableIntegrations(f.ctx, f.org)
+	if err != nil || strings.Join(names(can), ",") != "Another App,MeshCoord" {
+		t.Fatalf("connectable before = %v, %v", names(can), err)
+	}
+
+	issued := f.connect(t)
+	conns, err := f.st.ListOrgConnections(f.ctx, f.org)
+	if err != nil || len(conns) != 1 {
+		t.Fatalf("connections = %+v, %v", conns, err)
+	}
+	c := conns[0]
+	if c.Integration.Name != "MeshCoord" || c.Grant.ID != issued.Grant.ID || c.ApprovedByUsername != "oadmin" {
+		t.Errorf("connection = %+v", c)
+	}
+	if can, _ := f.st.ListConnectableIntegrations(f.ctx, f.org); strings.Join(names(can), ",") != "Another App" {
+		t.Errorf("connectable after = %v", names(can))
+	}
+
+	// Another org can't end this one's grant.
+	elsewhere := mustOrg(t, f.st, f.ctx, "Elsewhere", f.admin)
+	if ok, err := f.st.RevokeOrgGrant(f.ctx, elsewhere, issued.Grant.ID); ok || err != nil {
+		t.Fatalf("revoke from another org: %v, %v", ok, err)
+	}
+	if ok, err := f.st.RevokeOrgGrant(f.ctx, f.org, issued.Grant.ID); !ok || err != nil {
+		t.Fatalf("revoke: %v, %v", ok, err)
+	}
+	if _, err := f.st.GrantForToken(f.ctx, issued.Token); !errors.Is(err, ErrNotFound) {
+		t.Errorf("token works after disconnecting: %v", err)
+	}
+	if conns, _ := f.st.ListOrgConnections(f.ctx, f.org); len(conns) != 0 {
+		t.Errorf("still listed as connected: %+v", conns)
+	}
+}

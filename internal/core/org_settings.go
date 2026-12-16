@@ -21,7 +21,7 @@ import (
 // MQTT broker — is a form on its section's page; a list — regions, configuration
 // profiles, observers, nets — has a New button and per-row actions, with creating
 // and editing on pages of their own.
-var settingsSections = []string{"profile", "members", "radio", "channels", "relays", "regions", "profiles", "mqtt", "nets"}
+var settingsSections = []string{"profile", "members", settingsIntegrations, "radio", "channels", "relays", "regions", "profiles", "mqtt", "nets"}
 
 // settingsURL is a Settings section's page; "profile" is the tab's landing page.
 func settingsURL(slug, section string) string {
@@ -131,6 +131,13 @@ func (s *Handlers) renderSettings(w http.ResponseWriter, r *http.Request, org *s
 	for k, v := range extra {
 		data[k] = v
 	}
+	// A section whose forms redirect to other sites names them (see
+	// web.AllowFormAction).
+	if origins, ok := data["FormActionOrigins"].([]string); ok {
+		for _, o := range origins {
+			web.AllowFormAction(w, o)
+		}
+	}
 	s.Render(w, r, "org_settings.html", data)
 }
 
@@ -159,6 +166,10 @@ func (s *Handlers) settingsData(ctx context.Context, r *http.Request, org *store
 		}
 		data["Members"] = members
 		data["Self"] = s.Auth.CurrentUserID(ctx)
+	case settingsIntegrations:
+		if err := s.integrationsSettingsData(ctx, r, org, data); err != nil {
+			return nil, err
+		}
 	case "radio":
 		mesh, err := s.Store.OrgMesh(ctx, org.ID)
 		if err != nil {

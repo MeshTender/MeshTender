@@ -257,3 +257,69 @@ func (s *Store) PruneOAuthCodes(ctx context.Context) (int64, error) {
 	}
 	return tag.RowsAffected(), nil
 }
+
+// MaxConnectableIntegrations bounds the integrations an org settings page
+// offers. Each needs a site admin's approval, so there are only ever a few.
+const MaxConnectableIntegrations = 100
+
+// OrgConnection is an integration an organization has connected: the grant
+// and what the org's admins need to recognize it.
+type OrgConnection struct {
+	Integration Integration
+	Grant       IntegrationGrant
+	// ApprovedByUsername is who connected it; "" once their account is gone.
+	ApprovedByUsername string
+}
+
+// ListOrgConnections returns the integrations an org has connected (its
+// unrevoked grants), by name. At most one grant per integration, so this is
+// bounded by how many integrations exist.
+func (s *Store) ListOrgConnections(ctx context.Context, orgID int64) ([]OrgConnection, error) {
+	rows, err := s.pool.Query(ctx, `
+		WITH g AS (
+			SELECT id AS g_id, integration_id AS g_integration, org_id AS g_org, scopes AS g_scopes,
+			       approved_by AS g_approved_by, created_at AS g_created, last_used_at AS g_last_used
+			FROM integration_grants WHERE org_id = $1 AND revoked_at IS NULL)
+		SELECT `+integrationColumns+`, g_id, g_integration, g_org, g_scopes, g_approved_by, g_created, g_last_used,
+		       COALESCE((SELECT username FROM users WHERE users.id = g_approved_by), '')
+		FROM integrations JOIN g ON g_integration = integrations.id
+		ORDER BY lower(name), integrations.id`, orgID)
+	if err != nil {
+		return nil, fmt.Errorf("list org connections: %w", err)
+	}
+	return collectRows(rows, func(r pgx.Row) (OrgConnection, error) {
+		var c OrgConnection
+		g := &c.Grant
+		i, err := scanIntegration(r, &g.ID, &g.IntegrationID, &g.OrgID, &g.Scopes, &g.ApprovedBy,
+			&g.CreatedAt, &g.LastUsedAt, &c.ApprovedByUsername)
+		c.Integration = i
+		return c, err
+	})
+}
+
+// ListConnectableIntegrations returns the active integrations an org hasn't
+// connected, by name, up to MaxConnectableIntegrations.
+func (s *Store) ListConnectableIntegrations(ctx context.Context, orgID int64) ([]Integration, error) {
+	rows, err := s.pool.Query(ctx, `SELECT `+integrationColumns+` FROM integrations
+		WHERE status = 'active'
+		  AND NOT EXISTS (SELECT 1 FROM integration_grants g
+		                  WHERE g.integration_id = integrations.id AND g.org_id = $1 AND g.revoked_at IS NULL)
+		ORDER BY lower(name), id
+		LIMIT $2`, orgID, MaxConnectableIntegrations)
+	if err != nil {
+		return nil, fmt.Errorf("list connectable integrations: %w", err)
+	}
+	return collectRows(rows, scanIntegrationRow)
+}
+
+// RevokeOrgGrant ends an org's grant: its token stops working at once.
+// revoked is false when the org has no such live grant.
+func (s *Store) RevokeOrgGrant(ctx context.Context, orgID, grantID int64) (revoked bool, err error) {
+	tag, err := s.pool.Exec(ctx, `
+		UPDATE integration_grants SET revoked_at = now()
+		WHERE id = $1 AND org_id = $2 AND revoked_at IS NULL`, grantID, orgID)
+	if err != nil {
+		return false, fmt.Errorf("revoke org grant: %w", err)
+	}
+	return tag.RowsAffected() > 0, nil
+}

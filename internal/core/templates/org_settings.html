@@ -10,6 +10,7 @@
 {{template "settings-layout-open" .Nav}}
 {{if eq .Section "profile"}}{{template "settings-profile" .}}
 {{else if eq .Section "members"}}{{template "settings-members" .}}
+{{else if eq .Section "integrations"}}{{template "settings-integrations" .}}
 {{else if eq .Section "radio"}}{{template "settings-radio" .}}
 {{else if and (eq .Section "channels") .New}}{{template "settings-channel-new" .}}
 {{else if and (eq .Section "channels") .ChannelEdit}}{{template "settings-channel-edit" .}}
@@ -747,6 +748,70 @@
   <label class="form-label" for="channel_note">Note <span class="text-secondary">(optional)</span></label>
   <input type="text" class="form-control" id="channel_note" name="note" value="{{.ChannelForm.Note}}" maxlength="200" placeholder="What it's for">
 </div>
+{{end}}
+
+{{/* ======== Integrations: outside apps that read the org's information with
+     OAuth (org_integrations.go). Not Relays, which post to Discord. ======== */}}
+{{define "settings-integrations"}}
+{{template "settings-heading" (dict "Title" "Integrations")}}
+<p class="text-secondary">Integrations are apps outside MeshTender that can see some of this organization's information once an admin connects them. Each one can only see what it was approved for, and you can disconnect it at any time.</p>
+{{with .JustConnected}}
+<div class="alert alert-success" role="status" data-testid="integration-connected">
+  {{template "icon-check" "alert-icon"}}
+  <div><h3 class="alert-title">{{.}} is connected</h3></div>
+</div>
+{{end}}
+
+{{template "settings-subheading" (dict "Title" "Connected")}}
+{{if .Connections}}
+<div class="card">
+  <div class="list-group list-group-flush">
+    {{range .Connections}}
+    <div class="list-group-item d-flex align-items-start gap-3" data-testid="integration-connection">
+      {{template "icon-plug" "text-secondary mt-1 flex-shrink-0"}}
+      <div class="flex-fill" style="min-width:0">
+        <div class="fw-bold text-truncate">{{.Integration.Name}}{{if ne .Integration.Status "active"}} <span class="badge bg-orange-lt ms-1">Turned off by MeshTender</span>{{end}}</div>
+        <div class="text-secondary small">
+          Connected {{ts .Grant.CreatedAt "date"}}{{if .ApprovedByUsername}} by @{{.ApprovedByUsername}}{{end}} ·
+          {{if .LastUsed.IsZero}}Not used yet{{else}}Last used {{ts .LastUsed "datetime"}}{{end}}
+        </div>
+        {{if .Scopes}}<ul class="text-secondary small ps-3 my-1">{{range .Scopes}}<li>{{.Description}}</li>{{end}}</ul>{{end}}
+        {{with .Integration.HomepageURL}}<div class="small"><a href="{{.}}" target="_blank" rel="noopener noreferrer">{{.}}</a></div>{{end}}
+      </div>
+      <form method="post" action="/orgs/{{$.Org.Slug}}/integrations/{{.Grant.ID}}/disconnect" class="m-0 flex-shrink-0"
+            data-confirm="Disconnect {{.Integration.Name}}? It stops being able to see {{$.Org.Name}}'s information immediately.">
+        <button type="submit" class="btn btn-sm text-danger-emphasis" data-testid="integration-disconnect">Disconnect</button>
+      </form>
+    </div>
+    {{end}}
+  </div>
+</div>
+{{else}}
+<div class="card"><div class="card-body text-secondary" data-testid="integrations-none-connected">Nothing is connected.</div></div>
+{{end}}
+
+{{template "settings-subheading" (dict "Title" "Available" "Hint" "Connect takes you to the integration. It brings you back to MeshTender to approve what it can see.")}}
+{{if .Connectable}}
+<div class="card">
+  <div class="list-group list-group-flush">
+    {{range .Connectable}}
+    <div class="list-group-item d-flex align-items-start gap-3" data-testid="integration-available">
+      {{template "icon-plug" "text-secondary mt-1 flex-shrink-0"}}
+      <div class="flex-fill" style="min-width:0">
+        <div class="fw-bold text-truncate">{{.Name}}</div>
+        {{with .Description}}<div class="text-secondary small">{{.}}</div>{{end}}
+        {{with .HomepageURL}}<div class="small"><a href="{{.}}" target="_blank" rel="noopener noreferrer">{{.}}</a></div>{{end}}
+      </div>
+      <form method="post" action="/orgs/{{$.Org.Slug}}/integrations/{{.ClientID}}/connect" class="m-0 flex-shrink-0">
+        <button type="submit" class="btn btn-sm btn-primary" data-testid="integration-connect">Connect</button>
+      </form>
+    </div>
+    {{end}}
+  </div>
+</div>
+{{else}}
+<div class="card"><div class="card-body text-secondary" data-testid="integrations-none-available">{{if .Connections}}There are no other integrations to connect.{{else}}There are no integrations to connect yet.{{end}}</div></div>
+{{end}}
 {{end}}
 
 {{/* ======== Relays: channels posted to Discord (internal/forward). ======== */}}
