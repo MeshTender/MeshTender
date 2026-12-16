@@ -27,6 +27,13 @@ func New(st *store.Store, cfg *config.Config) *API {
 	return &API{Store: st, Cfg: cfg}
 }
 
+// Each grant may burst grantBurst requests, then one per grantRefill: plenty
+// for paging through an organization's repeaters, not for hammering it.
+const (
+	grantBurst  = 60
+	grantRefill = time.Second
+)
+
 // errorResponse is the API's error body. The OAuth endpoints use the same
 // shape, which RFC 6749 §5.2 defines.
 type errorResponse struct {
@@ -51,5 +58,14 @@ func (a *API) Routes() http.Handler {
 	oauthLimit := web.NewRateLimiter(20, 3*time.Second)
 	r.With(oauthLimit.Middleware).Post(tokenPath, a.handleToken)
 	r.With(oauthLimit.Middleware).Post(revokePath, a.handleRevoke)
+
+	// The bearer-token API. Per IP first, generously, so guessing tokens is
+	// slow; then per grant, so each organization has its own budget.
+	ipLimit := web.NewRateLimiter(120, 250*time.Millisecond)
+	grantLimit := web.NewRateLimiter(grantBurst, grantRefill)
+	r.Route("/v1", func(r chi.Router) {
+		r.Use(ipLimit.Middleware)
+		r.With(a.requireScope(store.ScopeOrgRepeatersRead, grantLimit)).Get("/org/repeaters", a.handleOrgRepeaters)
+	})
 	return r
 }

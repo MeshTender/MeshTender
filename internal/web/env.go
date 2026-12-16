@@ -169,6 +169,11 @@ func (e *Env) RedirectAfterLogout(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, e.Origin(r, e.Cfg.RootHost)+"/", http.StatusSeeOther) //nolint:gosec // G710: config-pinned origin
 }
 
+// OriginFor is Env.Origin for a surface without an Env (the API host).
+func OriginFor(cfg *config.Config, r *http.Request, host string) string {
+	return originFor(cfg, r, host)
+}
+
 func originFor(cfg *config.Config, r *http.Request, host string) string {
 	scheme := "http"
 	if cfg.Secure {

@@ -198,3 +198,62 @@ func nullableFloat(present bool, v float64) *float64 {
 	}
 	return &v
 }
+
+// TestListIntegrationRepeatersPage: the integration sees the same repeaters
+// the org does (members' repeaters, minus opted-out ones), a page at a time,
+// with whether each one's public page is published.
+func TestListIntegrationRepeatersPage(t *testing.T) {
+	t.Parallel()
+	st, ctx := orgTestStore(t)
+	admin := mustUser(t, st, ctx, "irAdmin")
+	member := mustUser(t, st, ctx, "irMember")
+	outsider := mustUser(t, st, ctx, "irOutsider")
+	org := mustOrg(t, st, ctx, "IROrg", admin)
+	if err := st.AddOrgMember(ctx, org, member, "member"); err != nil {
+		t.Fatal(err)
+	}
+
+	want := map[string]bool{} // public ID → public page published
+	for n := range IntegrationRepeatersPageSize {
+		r := mustRepeater(t, st, ctx, member, "member node", n+1)
+		want[r.PublicID] = false
+	}
+	public, err := st.CreateRepeater(ctx, &Repeater{OwnerID: admin, Name: "public node", PublicKeyHex: testKey(500),
+		RadioFreqHz: 1, RadioBwHz: 1, RadioSF: 11, RadioCR: 5, ExposePublicPage: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want[public.PublicID] = true
+	optedOut := mustRepeater(t, st, ctx, member, "opted out", 501)
+	if err := st.SetRepeaterOrgExcluded(ctx, org, optedOut.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	mustRepeater(t, st, ctx, outsider, "not a member's", 502)
+
+	got := map[string]bool{}
+	first, more, err := st.ListIntegrationRepeatersPage(ctx, org, "")
+	if err != nil || !more || len(first) != IntegrationRepeatersPageSize {
+		t.Fatalf("first page: %d, more=%v, %v", len(first), more, err)
+	}
+	second, more, err := st.ListIntegrationRepeatersPage(ctx, org, first[len(first)-1].PublicID)
+	if err != nil || more || len(second) != 1 {
+		t.Fatalf("second page: %d, more=%v, %v", len(second), more, err)
+	}
+	for _, r := range append(first, second...) {
+		if _, dup := got[r.PublicID]; dup {
+			t.Fatalf("%s is on both pages", r.PublicID)
+		}
+		got[r.PublicID] = r.ExposePublicPage
+		if r.PublicKeyHex == "" || r.Name == "" {
+			t.Errorf("incomplete row: %+v", r)
+		}
+	}
+	if len(got) != len(want) {
+		t.Fatalf("got %d repeaters, want %d", len(got), len(want))
+	}
+	for id, pub := range want {
+		if g, ok := got[id]; !ok || g != pub {
+			t.Errorf("%s: listed %v, public page %v; want listed, %v", id, ok, g, pub)
+		}
+	}
+}

@@ -346,3 +346,50 @@ func (s *Store) ListRepeaterConfigOrgs(ctx context.Context, repeaterID int64) ([
 		return o, err
 	})
 }
+
+// IntegrationRepeatersPageSize is how many repeaters one page of the
+// integrations API returns.
+const IntegrationRepeatersPageSize = 100
+
+// IntegrationRepeater is what an integration with org.repeaters:read sees of
+// one of the org's repeaters.
+type IntegrationRepeater struct {
+	PublicID     string
+	PublicKeyHex string
+	Name         string
+	// ExposePublicPage is whether the owner published the repeater's public
+	// page; only then does the integration get its link.
+	ExposePublicPage bool
+}
+
+// ListIntegrationRepeatersPage is one page of the repeaters participating in
+// an org (the set ListOrgRepeaters returns), ordered by public ID so the
+// cursor is stable however repeaters are renamed. after is the last public ID
+// of the previous page, or "" for the first. The page size is bounded by
+// IntegrationRepeatersPageSize; the work is bounded by the org's repeaters.
+func (s *Store) ListIntegrationRepeatersPage(ctx context.Context, orgID int64, after string) (page []IntegrationRepeater, more bool, err error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT r.public_id, r.public_key_hex, r.name, r.expose_public_page
+		FROM repeaters r
+		JOIN org_members om ON om.org_id = $1 AND om.user_id = r.owner_id
+		WHERE r.public_id > $2
+		  AND NOT EXISTS (SELECT 1 FROM org_repeater_excludes e
+		                  WHERE e.org_id = $1 AND e.repeater_id = r.id)
+		ORDER BY r.public_id
+		LIMIT $3`, orgID, after, IntegrationRepeatersPageSize+1)
+	if err != nil {
+		return nil, false, fmt.Errorf("list integration repeaters: %w", err)
+	}
+	page, err = collectRows(rows, func(r pgx.Row) (IntegrationRepeater, error) {
+		var ir IntegrationRepeater
+		err := r.Scan(&ir.PublicID, &ir.PublicKeyHex, &ir.Name, &ir.ExposePublicPage)
+		return ir, err
+	})
+	if err != nil {
+		return nil, false, err
+	}
+	if len(page) > IntegrationRepeatersPageSize {
+		return page[:IntegrationRepeatersPageSize], true, nil
+	}
+	return page, false, nil
+}
