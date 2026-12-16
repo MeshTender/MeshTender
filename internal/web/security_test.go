@@ -104,6 +104,39 @@ func TestCSPFormActionAllowsSiblingSurfaces(t *testing.T) {
 // it writes to a device straight from the firmware host, so connect-src must
 // name it (with the deployment's scheme) — and only connect-src: nothing else
 // is loaded from there.
+// TestAllowFormActionAddsOneOrigin: a handler can let its form redirect to one
+// trusted origin, and can't be talked into adding anything else to the policy.
+func TestAllowFormActionAddsOneOrigin(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		origin string
+		added  bool
+	}{
+		{"https://meshcoord.example", true},
+		{"http://127.0.0.1:8123", true},
+		{"https://[::1]:8443", true},
+		{"https://evil.example; script-src *", false},
+		{"https://evil.example 'unsafe-inline'", false},
+		{"javascript://x", false},
+		{"meshcoord.example", false},
+		{"https://", false},
+	} {
+		h := (&Env{}).securityHeaders(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			AllowFormAction(w, tc.origin)
+		}))
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+		csp := rec.Header().Get("Content-Security-Policy")
+		has := strings.Contains(csp, "form-action "+tc.origin+" 'self'")
+		if has != tc.added {
+			t.Errorf("AllowFormAction(%q): added = %v, want %v\n%s", tc.origin, has, tc.added, csp)
+		}
+		if !tc.added && (strings.Contains(csp, "evil") || strings.Contains(csp, "javascript")) {
+			t.Errorf("AllowFormAction(%q) changed the policy: %s", tc.origin, csp)
+		}
+	}
+}
+
 func TestCSPConnectSrcAllowsFirmwareHost(t *testing.T) {
 	t.Parallel()
 	rec := httptest.NewRecorder()

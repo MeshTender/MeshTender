@@ -98,6 +98,39 @@ func (e *Env) formAction(r *http.Request) string {
 	return "form-action " + strings.Join(sources, " ")
 }
 
+// AllowFormAction adds origin to this response's CSP form-action list. Browsers
+// apply form-action to the redirects that follow a form submission too, so a
+// page whose form ends in a redirect to another site (the OAuth consent screen,
+// which sends the admin back to the integration) must name that site or the
+// browser blocks the redirect. Call it before the response is written. origin is
+// scheme://host[:port] from a URL the server already trusts; anything with
+// characters an origin can't contain is ignored, so it can't add a directive.
+func AllowFormAction(w http.ResponseWriter, origin string) {
+	if !plainOrigin(origin) {
+		return
+	}
+	h := w.Header()
+	h.Set("Content-Security-Policy",
+		strings.Replace(h.Get("Content-Security-Policy"), "form-action ", "form-action "+origin+" ", 1))
+}
+
+// plainOrigin reports whether o looks like scheme://host[:port] and nothing more.
+func plainOrigin(o string) bool {
+	scheme, host, ok := strings.Cut(o, "://")
+	if !ok || (scheme != "https" && scheme != "http") || host == "" {
+		return false
+	}
+	for _, c := range []byte(host) {
+		switch {
+		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z', c >= '0' && c <= '9',
+			c == '.', c == '-', c == ':', c == '[', c == ']':
+		default:
+			return false
+		}
+	}
+	return true
+}
+
 // permissionsPolicy denies powerful browser features we don't use and explicitly
 // allows the three we do: WebSerial and WebUSB (both reach the KISS modem on the
 // confirm/console pages — see serial-port.js, which falls back to WebUSB where

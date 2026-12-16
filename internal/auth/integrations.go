@@ -141,7 +141,7 @@ func (s *Handlers) renderIntegration(w http.ResponseWriter, r *http.Request, i s
 		"RedirectText": strings.Join(details.RedirectURIs, "\n"),
 		"FormError":    errMsg,
 		"NewSecret":    newSecret,
-		"Scopes":       scopeDescriptions(i.AllowedScopes),
+		"Scopes":       store.ScopesNamed(i.AllowedScopes),
 		"MaxRedirects": store.MaxRedirectURIs,
 	})
 }
@@ -250,16 +250,4 @@ func validIntegrationURL(s string) bool {
 	default:
 		return false
 	}
-}
-
-// scopeDescriptions looks up the catalog entries for scopes, skipping any the
-// catalog no longer has.
-func scopeDescriptions(scopes []string) []store.IntegrationScope {
-	var out []store.IntegrationScope
-	for _, sc := range store.IntegrationScopes {
-		if slices.Contains(scopes, sc.Name) {
-			out = append(out, sc)
-		}
-	}
-	return out
 }

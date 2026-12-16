@@ -1,0 +1,71 @@
+{{define "title"}}Connect {{.Integration.Name}} · MeshTender{{end}}
+{{define "header"}}
+<div class="row g-2 align-items-center">
+  <div class="col">
+    <div class="page-pretitle">Integration</div>
+    <h1 class="page-title fs-1">Connect {{.Integration.Name}}</h1>
+  </div>
+</div>
+{{end}}
+{{/* The OAuth consent screen. It describes the integration only in its own
+     words (name, description, homepage) and never names the member who built
+     it: the integration explains who's behind it. */}}
+{{define "content"}}
+<div class="row justify-content-center">
+<div class="col-12 col-lg-8 col-xl-6">
+{{if .Problem}}
+<div class="alert alert-danger" role="alert" data-testid="oauth-problem">
+  {{template "icon-alert" "alert-icon"}}
+  <div><h3 class="alert-title">{{.Problem}}</h3></div>
+</div>
+{{end}}
+<div class="card">
+  <form method="post" action="/oauth/authorize">
+    {{range $k, $v := .Params}}<input type="hidden" name="{{$k}}" value="{{index $v 0}}">{{end}}
+    <div class="card-body">
+      {{with .Integration}}
+      <div class="d-flex align-items-center gap-2 mb-2">
+        {{template "icon-plug" "text-secondary"}}
+        <h2 class="card-title mb-0" data-testid="oauth-integration-name">{{.Name}}</h2>
+      </div>
+      {{if .Description}}<p>{{.Description}}</p>{{end}}
+      {{if .HomepageURL}}<p><a href="{{.HomepageURL}}" target="_blank" rel="noopener noreferrer">{{.HomepageURL}}</a></p>{{end}}
+      <p class="text-secondary">{{.Name}} isn't part of MeshTender. The people who run it are responsible for what it does with your organization's information.</p>
+      {{end}}
+
+      <h3 class="mt-4">If you connect it, {{.Integration.Name}} will be able to:</h3>
+      <ul data-testid="oauth-scopes">
+        {{range .Scopes}}<li>{{.Description}}</li>{{end}}
+      </ul>
+
+      {{if .Orgs}}
+      <div class="mt-4">
+        <label class="form-label" for="oauth_org">Organization</label>
+        <select class="form-select" id="oauth_org" name="org" required data-testid="oauth-org">
+          {{if not .Selected}}<option value="">Choose an organization</option>{{end}}
+          {{range .Orgs}}<option value="{{.Slug}}"{{if eq .Slug $.Selected}} selected{{end}}>{{.Name}}</option>{{end}}
+        </select>
+        <small class="form-hint">Only organizations you're an admin of are listed. {{.Integration.Name}} will only see the one you choose, and any of its admins can disconnect it later in the organization's settings.</small>
+      </div>
+      {{else}}
+      <div class="alert alert-warning mt-4 mb-0" role="status" data-testid="oauth-no-orgs">
+        {{template "icon-alert" "alert-icon"}}
+        <div>
+          <h3 class="alert-title">You aren't an admin of any organization</h3>
+          <div class="text-secondary">Only an organization's admins can connect an integration to it.</div>
+        </div>
+      </div>
+      {{end}}
+    </div>
+    <div class="card-footer">
+      <div class="btn-list">
+        {{if .Orgs}}<button type="submit" name="decision" value="approve" class="btn btn-primary" data-testid="oauth-approve">Connect</button>{{end}}
+        <button type="submit" name="decision" value="deny" class="btn" formnovalidate data-testid="oauth-deny">Cancel</button>
+      </div>
+      <div class="text-secondary small mt-2">Either way, you'll go back to {{.RedirectHost}}.</div>
+    </div>
+  </form>
+</div>
+</div>
+</div>
+{{end}}

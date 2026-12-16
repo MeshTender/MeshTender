@@ -76,6 +76,18 @@ func NormalizeScopes(scopes []string) ([]string, error) {
 	return slices.Compact(out), nil
 }
 
+// ScopesNamed looks up the catalog entries for scopes, in catalog order,
+// skipping any the catalog no longer has.
+func ScopesNamed(scopes []string) []IntegrationScope {
+	var out []IntegrationScope
+	for _, sc := range IntegrationScopes {
+		if slices.Contains(scopes, sc.Name) {
+			out = append(out, sc)
+		}
+	}
+	return out
+}
+
 // IntegrationDetails are the fields an integration's owner edits. URLs are
 // validated by the caller; the store only enforces lengths and counts.
 type IntegrationDetails struct {
