@@ -64,6 +64,9 @@ type IntegrationGrant struct {
 type IssuedGrant struct {
 	Token string
 	Grant IntegrationGrant
+	// OrgPublicID is the ID this integration knows the org by: random, its own,
+	// and unchanged by renames or reconnecting (migration 0071).
+	OrgPublicID string
 }
 
 const grantColumns = `g.id, g.integration_id, g.org_id, g.scopes, g.approved_by, g.created_at, g.last_used_at`
@@ -195,7 +198,18 @@ func (s *Store) ExchangeOAuthCode(ctx context.Context, integrationID int64, code
 		if err != nil {
 			return fmt.Errorf("create grant: %w", err)
 		}
-		out = IssuedGrant{Token: token, Grant: g}
+		publicID, err := randomPublicID()
+		if err != nil {
+			return err
+		}
+		// The no-op update makes RETURNING give back an ID that already exists.
+		if err := tx.QueryRow(ctx, `
+			INSERT INTO integration_org_ids (integration_id, org_id, public_id) VALUES ($1, $2, $3)
+			ON CONFLICT (integration_id, org_id) DO UPDATE SET public_id = integration_org_ids.public_id
+			RETURNING public_id`, integrationID, orgID, publicID).Scan(&publicID); err != nil {
+			return fmt.Errorf("org public id: %w", err)
+		}
+		out = IssuedGrant{Token: token, Grant: g, OrgPublicID: publicID}
 		return nil
 	})
 	return out, err

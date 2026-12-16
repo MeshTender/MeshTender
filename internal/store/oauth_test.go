@@ -262,3 +262,41 @@ func TestReconnectAndRevoke(t *testing.T) {
 		t.Fatal("revoking twice reported a revocation")
 	}
 }
+
+// TestOrgPublicID: an integration keeps knowing an org by the same ID across
+// reconnecting and revoking, and another integration knows it by another.
+func TestOrgPublicID(t *testing.T) {
+	t.Parallel()
+	f := newOAuthFixture(t)
+	first := f.connect(t)
+	if len(first.OrgPublicID) != publicIDLen {
+		t.Fatalf("org public id = %q", first.OrgPublicID)
+	}
+	if again := f.connect(t); again.OrgPublicID != first.OrgPublicID {
+		t.Errorf("reconnecting changed the id: %q, then %q", first.OrgPublicID, again.OrgPublicID)
+	}
+	if _, err := f.st.RevokeGrantToken(f.ctx, f.app.ID, f.connect(t).Token); err != nil {
+		t.Fatal(err)
+	}
+	if after := f.connect(t); after.OrgPublicID != first.OrgPublicID {
+		t.Errorf("connecting after a revoke changed the id: %q, then %q", first.OrgPublicID, after.OrgPublicID)
+	}
+
+	other := mustIntegration(t, f.st, mustUser(t, f.st, f.ctx, "odev2"), "Other", testRedirect)
+	if err := f.st.ApproveIntegration(f.ctx, other.ID, f.admin, []string{ScopeOrgRepeatersRead}); err != nil {
+		t.Fatal(err)
+	}
+	req := f.request()
+	req.IntegrationID = other.ID
+	code, err := f.st.CreateOAuthCode(f.ctx, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, err := f.st.ExchangeOAuthCode(f.ctx, other.ID, code, testRedirect, testVerifier)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g.OrgPublicID == first.OrgPublicID || g.OrgPublicID == "" {
+		t.Errorf("another integration got id %q, the first got %q", g.OrgPublicID, first.OrgPublicID)
+	}
+}

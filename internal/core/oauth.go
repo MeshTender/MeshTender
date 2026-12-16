@@ -289,6 +289,8 @@ func (s *Handlers) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 
 // tokenOrg is how the token response names the organization.
 type tokenOrg struct {
+	// ID is stable and specific to this integration; the slug can be renamed.
+	ID   string `json:"id"`
 	Slug string `json:"slug"`
 	Name string `json:"name"`
 }
@@ -400,7 +402,7 @@ func (s *Handlers) handleToken(w http.ResponseWriter, r *http.Request) {
 		AccessToken: issued.Token,
 		TokenType:   "Bearer",
 		Scope:       strings.Join(issued.Grant.Scopes, " "),
-		Org:         tokenOrg{Slug: org.Slug, Name: org.Name},
+		Org:         tokenOrg{ID: issued.OrgPublicID, Slug: org.Slug, Name: org.Name},
 	})
 }
 

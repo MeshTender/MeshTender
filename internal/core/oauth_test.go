@@ -151,6 +151,9 @@ func TestOAuthRoundTrip(t *testing.T) {
 		t.Fatalf("token = %d %v", resp.StatusCode, tok)
 	}
 	org, _ := tok["org"].(map[string]any)
+	if id, _ := org["id"].(string); id == "" || id == f.org.Slug {
+		t.Errorf("token response has no stable org id: %v", org)
+	}
 	if tok["token_type"] != "Bearer" || tok["scope"] != store.ScopeOrgRepeatersRead ||
 		org["slug"] != f.org.Slug || org["name"] != "Radio Club" {
 		t.Fatalf("token response = %v", tok)
