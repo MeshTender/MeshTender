@@ -141,7 +141,9 @@
         </p>
         <p>
           A repeater is visible to people you share it with and to organizations you belong to; it appears
-          on public pages only if you turn that on for that repeater.
+          on public pages only if you turn that on for that repeater. An organization's admins can also
+          connect <a href="#integrations">integrations</a>, which then see that organization's repeaters,
+          including yours, unless you opt the repeater out of the organization.
         </p>
         <p>
           Your companions — their public keys and names — and their check-ins are visible to you and to
@@ -181,6 +183,17 @@
             connects to it to receive what the organization's observers hear. It only listens — it sends
             the broker nothing about you.
           </li>
+          <li id="integrations">
+            <strong>Integrations your organization's admins connect.</strong> An integration is an app
+            outside MeshTender, run by someone else, that a MeshTender site admin has approved. When an
+            admin of your organization connects one, it receives the organization's name and its
+            repeaters: their names, their public keys, and links to their pages in MeshTender, including
+            the pages only members can open. A link alone doesn't open those pages; that still takes signing in with
+            access. It isn't told who owns each repeater. What it does with what it receives is up to the
+            people who run it. Members can see what's connected in the organization's Guide, under Our
+            integrations. Any admin of the organization can disconnect it, which stops it at once. To keep
+            one of your repeaters out, opt it out of the organization.
+          </li>
           <li>
             <strong>CARTO</strong> serves the map. When a page with a map loads, your browser fetches
             the map data from CARTO directly, so CARTO sees your IP address and which part of the map you
@@ -212,6 +225,8 @@
           <li><strong>Password reset links</strong> — 45 minutes, and one use.</li>
           <li><strong>Email confirmation links</strong> — 24 hours, and one use.</li>
           <li><strong>Sign-in handoff codes</strong> — 60 seconds, and one use.</li>
+          <li><strong>Integration authorization codes</strong> — 60 seconds, and one use.</li>
+          <li><strong>An integration's connection to an organization</strong> — until an admin disconnects it. A record of which integrations the organization connected, when, and by whom, is kept while the organization exists.</li>
           <li><strong>Repeater share links</strong> — 7 days to accept; spent and lapsed links are cleared within 30 days.</li>
           <li><strong>A released username</strong> — reserved 90 days before anyone else can take it.</li>
         </ul>
@@ -241,7 +256,8 @@
           Channel messages a net logged stay in that session's channel log until it's deleted after a
           year: they're what the channel heard, under whatever name the sender typed, and were never
           tied to your account. Check-ins you acknowledged as net control stay on the roster, without
-          your name.
+          your name. Integrations you connected for an organization stay connected, because the
+          connection belongs to the organization; it just no longer records who connected it.
         </p>
       </div>
     </div>
@@ -253,7 +269,8 @@
           Traffic is encrypted in transit. Passwords are stored as bcrypt hashes; passkeys leave their
           private half on your device, where we never see it. Cookies are HTTP-only and same-site. The
           server's own mesh identity, organizations' broker passwords, and private net channel keys are
-          stored encrypted. Pages run under a strict content security
+          stored encrypted. Integrations' secrets and tokens are stored only as hashes, so they can't be
+          read back. Pages run under a strict content security
           policy with no third-party scripts. None of this makes a breach impossible, and we won't
           pretend otherwise.
         </p>

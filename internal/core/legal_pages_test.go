@@ -102,6 +102,7 @@ func TestPrivacyPageStatesRealRetention(t *testing.T) {
 		{"password reset TTL", durationPhrase(store.ResetTokenTTL)},
 		{"email verify TTL", durationPhrase(store.VerifyTokenTTL)},
 		{"handoff code TTL", durationPhrase(store.AuthCodeTTL)},
+		{"integration authorization code TTL", "Integration authorization codes</strong> — " + durationPhrase(store.OAuthCodeTTL)},
 		{"share link TTL", durationPhrase(store.InviteTTL)},
 		{"expired link grace", durationPhrase(store.ExpiredInviteGrace)},
 		{"username cooldown", durationPhrase(store.UsernameReleaseCooldown)},
