@@ -151,6 +151,7 @@ func run(logger *slog.Logger) error {
 		defer close(janitorDone)
 		runJanitor(bgCtx, janitorInterval, logger,
 			janitorSweep{"auth codes", st.PruneAuthCodes},
+			janitorSweep{"oauth codes", st.PruneOAuthCodes},
 			janitorSweep{"share links", st.PruneInvites},
 			// Verification and reset links are deleted only when someone actually
 			// clicks one, so abandoned ones would otherwise pile up forever.
