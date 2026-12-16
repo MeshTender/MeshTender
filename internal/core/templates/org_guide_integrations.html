@@ -1,0 +1,38 @@
+{{/* Guide › Our integrations, for members only: the outside apps this
+     organization's admins have connected and what each can see. Admins manage
+     them under Settings › Integrations. */}}
+{{define "title"}}Our integrations · {{.Org.Name}} · MeshTender{{end}}
+{{define "header"}}{{template "org-header" .}}{{end}}
+{{define "content"}}
+{{template "guide-layout-open" .Nav}}
+<div>
+  <h2 class="mb-1" data-testid="guide-section-title">Our integrations</h2>
+  <p class="text-secondary mb-0">Integrations are apps outside MeshTender. When one of {{.Org.Name}}'s admins connects one, it can see some of the organization's information, including information about members' repeaters.</p>
+</div>
+
+<div class="card" data-testid="guide-integrations">
+  {{if .Connections}}
+  <div class="list-group list-group-flush">
+    {{range .Connections}}
+    <div class="list-group-item d-flex align-items-start gap-3" data-testid="guide-integration">
+      {{template "icon-plug" "text-secondary mt-1 flex-shrink-0"}}
+      <div class="flex-fill" style="min-width:0">
+        <div class="fw-bold">{{if .Integration.HomepageURL}}<a href="{{.Integration.HomepageURL}}" target="_blank" rel="noopener noreferrer">{{.Integration.Name}}</a>{{else}}{{.Integration.Name}}{{end}}</div>
+        {{with .Integration.Description}}<div class="text-secondary">{{.}}</div>{{end}}
+        <div class="text-secondary small mt-1">Connected {{ts .Grant.CreatedAt "date"}}. It can:</div>
+        <ul class="text-secondary small ps-3 mb-0">{{range .Scopes}}<li>{{.Description}}</li>{{end}}</ul>
+      </div>
+    </div>
+    {{end}}
+  </div>
+  {{else}}
+  {{template "empty-state" (dict "Title" "Nothing is connected" "Line" "No outside app can see this organization's information." "Compact" true "TestID" "guide-integrations-empty")}}
+  {{end}}
+</div>
+
+<p class="text-secondary small">
+  If you'd rather one of your repeaters wasn't included, opt it out of {{.Org.Name}} in the repeater's Settings › Organizations. It leaves everything the organization does with it, not only integrations.
+  {{if .Nav.IsAdmin}}You can connect and disconnect integrations in <a href="/orgs/{{.Org.Slug}}/settings/integrations" data-testid="guide-integrations-manage">Settings › Integrations</a>.{{end}}
+</p>
+{{template "guide-layout-close"}}
+{{end}}

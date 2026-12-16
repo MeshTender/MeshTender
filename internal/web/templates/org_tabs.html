@@ -187,7 +187,8 @@
 {{end}}
 
 {{/* org-guide-nav is the Guide's section rail. Pass .Nav; Active is "guide" (Get
-     on the air) or "guide-repeaters" (Repeater setup). */}}
+     on the air), "guide-repeaters" (Repeater setup) or "guide-integrations"
+     (Our integrations, members only). */}}
 {{define "org-guide-nav"}}
 <nav aria-label="Guide" data-testid="org-guide-nav">
   <h2 class="subheader">Taking part</h2>
@@ -195,6 +196,12 @@
     {{template "org-guide-item" (dict "Nav" . "Page" "guide" "Path" "" "Label" "Get on the air")}}
     {{template "org-guide-item" (dict "Nav" . "Page" "guide-repeaters" "Path" "/repeaters" "Label" "Repeater setup")}}
   </div>
+  {{if .IsMember}}
+  <h2 class="subheader mt-3">For members</h2>
+  <div class="list-group list-group-transparent">
+    {{template "org-guide-item" (dict "Nav" . "Page" "guide-integrations" "Path" "/integrations" "Label" "Our integrations")}}
+  </div>
+  {{end}}
 </nav>
 {{end}}
 

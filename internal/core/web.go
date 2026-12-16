@@ -346,6 +346,7 @@ func (s *Handlers) appRouter() chi.Router {
 			r.Post("/orgs/{id}/members/{userID}", s.handleSetOrgMember)
 			r.Get("/orgs/{id}/guide", s.pageOrgGuide)
 			r.Get("/orgs/{id}/guide/repeaters", s.pageOrgConfig)
+			r.Get("/orgs/{id}/guide/integrations", s.pageOrgIntegrations)
 			r.Get("/orgs/{id}/config", web.RedirectOrgConfig) // its old address
 			r.Get("/orgs/{id}/config/profiles/new", s.pageProfileEdit)
 			r.Post("/orgs/{id}/config/profiles", s.handleCreateProfile)

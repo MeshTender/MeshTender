@@ -122,3 +122,63 @@ func TestOrgIntegrationsAdminsOnly(t *testing.T) {
 		t.Errorf("connecting an unapproved integration = %q, want an error back on the page", resp.Header.Get("Location"))
 	}
 }
+
+// TestGuideOurIntegrations: members find what their org has connected under
+// Guide › Our integrations; non-members and the public Guide never see it.
+func TestGuideOurIntegrations(t *testing.T) {
+	t.Parallel()
+	f := newOAuthFixture(t)
+	member, memberSess := appLogin(t, f.ts, f.st, f.ctx, f.h.app, "guidemember")
+	if err := f.st.AddOrgMember(f.ctx, f.org.ID, member.ID, "member"); err != nil {
+		t.Fatal(err)
+	}
+	_, outsiderSess := appLogin(t, f.ts, f.st, f.ctx, f.h.app, "guideoutsider")
+	guide := "/orgs/" + f.org.Slug + "/guide"
+	page := guide + "/integrations"
+
+	body := readBody(t, do(t, f.ts, f.h.app, page, memberSess))
+	if !strings.Contains(body, "guide-integrations-empty") || !strings.Contains(body, `href="`+page+`"`) {
+		t.Fatalf("a member's page before anything is connected:\n%s", body)
+	}
+	f.connect(t)
+
+	body = readBody(t, do(t, f.ts, f.h.app, page, memberSess))
+	if !strings.Contains(body, `href="https://meshcoord.example"`) || !strings.Contains(body, "Coordinates meshes.") ||
+		!strings.Contains(body, "See the organization&#39;s repeaters") {
+		t.Fatalf("a member isn't told about MeshCoord:\n%s", body)
+	}
+	if strings.Contains(body, "guide-integrations-manage") {
+		t.Error("a plain member is sent to the admins' settings")
+	}
+	if !strings.Contains(readBody(t, do(t, f.ts, f.h.app, page, f.sess)), "guide-integrations-manage") {
+		t.Error("an admin isn't pointed at the settings")
+	}
+
+	// Members only: not listed in a non-member's or the public Guide, and the
+	// page itself is a 404 for them.
+	for name, resp := range map[string]*http.Response{
+		"signed-in non-member": do(t, f.ts, f.h.app, guide, outsiderSess),
+		"public":               do(t, f.ts, f.h.root, guide),
+	} {
+		if body := readBody(t, resp); !strings.Contains(body, "org-guide-nav") || strings.Contains(body, "/guide/integrations") {
+			t.Errorf("%s Guide lists Our integrations, or didn't render", name)
+		}
+	}
+	for name, resp := range map[string]*http.Response{
+		"signed-in non-member": do(t, f.ts, f.h.app, page, outsiderSess),
+		"public":               do(t, f.ts, f.h.root, page),
+	} {
+		_ = resp.Body.Close()
+		if resp.StatusCode != http.StatusNotFound {
+			t.Errorf("%s opening the page = %d, want 404", name, resp.StatusCode)
+		}
+	}
+
+	// A turned-off integration can't read anything, so it isn't listed.
+	if err := f.st.DisableIntegration(f.ctx, f.i.ID); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(readBody(t, do(t, f.ts, f.h.app, page, memberSess)), "guide-integrations-empty") {
+		t.Error("a disabled integration is listed")
+	}
+}

@@ -117,3 +117,33 @@ func (s *Handlers) handleDisconnectIntegration(w http.ResponseWriter, r *http.Re
 		"user", s.Auth.CurrentUserID(r.Context()))
 	web.RedirectOK(w, r, back, "Disconnected. It can't see this organization's information any more.")
 }
+
+// pageOrgIntegrations is Guide › Our integrations, for members: the
+// integrations their org has connected and what each can see. The admins
+// decide, but it's the members' repeaters whose information leaves MeshTender,
+// so they should be able to find out. Members only, and only on the app host;
+// the public Guide never lists it.
+func (s *Handlers) pageOrgIntegrations(w http.ResponseWriter, r *http.Request) {
+	data, id, member, ok := s.guidePage(w, r, "guide-integrations")
+	if !ok {
+		return
+	}
+	if !member {
+		s.NotFound(w, r)
+		return
+	}
+	conns, err := s.Store.ListOrgConnections(r.Context(), id)
+	if err != nil {
+		s.ServerError(w, r, "could not load integrations", err)
+		return
+	}
+	// A turned-off integration can't read anything, so it isn't listed.
+	var rows []orgConnectionRow
+	for _, c := range conns {
+		if c.Integration.Status == store.IntegrationActive {
+			rows = append(rows, orgConnectionRow{OrgConnection: c, Scopes: store.ScopesNamed(c.Grant.Scopes)})
+		}
+	}
+	data["Connections"] = rows
+	s.Render(w, r, "org_guide_integrations.html", data)
+}
