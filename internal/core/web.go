@@ -125,7 +125,7 @@ func NewServer(st *store.Store, authSvc *auth.Service, idSvc *identity.Service, 
 			if err != nil {
 				return "", false, "", false
 			}
-			return u.Name(), capAny(u), u.Timezone, true
+			return u.Name(), capAdmin(u), u.Timezone, true
 		},
 		LookupTXT: net.LookupTXT,
 		// Read once here rather than per request: it hashes the executable, and
@@ -373,18 +373,18 @@ func (s *Handlers) appRouter() chi.Router {
 			// r.Post("/orgs/{id}/domains/delete", s.handleDeleteOrgDomain)
 
 			r.Route("/admin", func(r chi.Router) {
-				r.With(s.requireCap(capAny)).Get("/", s.pageAdmin)
-				r.With(s.requireCap(capAny)).Get("/analytics", s.pageAnalytics)
-				r.With(s.requireCap(capAny)).Get("/proxy-test", s.pageProxyTest)
-				// Build provenance. capAny, and the same facts are public at
+				r.With(s.requireCap(capAdmin)).Get("/", s.pageAdmin)
+				r.With(s.requireCap(capAdmin)).Get("/analytics", s.pageAnalytics)
+				r.With(s.requireCap(capAdmin)).Get("/proxy-test", s.pageProxyTest)
+				// Build provenance. capAdmin, and the same facts are public at
 				// web.VersionPath — the page adds only the reproduction commands,
 				// so gating it higher would protect nothing.
-				r.With(s.requireCap(capAny)).Get("/build", s.pageBuild)
-				// CSP violation reports. Viewing is capAny, matching traffic analytics
+				r.With(s.requireCap(capAdmin)).Get("/build", s.pageBuild)
+				// CSP violation reports. Viewing is capAdmin, matching traffic analytics
 				// — it's diagnostic data about our own pages. Clearing deletes records,
 				// so it takes capUsers, the higher bar; the page hides the button
 				// accordingly rather than offering one that 403s.
-				r.With(s.requireCap(capAny)).Get("/csp", s.pageCSPReports)
+				r.With(s.requireCap(capAdmin)).Get("/csp", s.pageCSPReports)
 				r.With(s.requireCap(capUsers)).Post("/csp/clear", s.handleClearCSPReports)
 				r.With(s.requireCap(capCatalog)).Get("/catalog", s.pageCatalog)
 				r.With(s.requireCap(capCatalog)).Post("/catalog/{id}", s.handleUpdateCommand)

@@ -297,7 +297,7 @@ func TestAdminCSPPageRejectsUnknownSourceFilter(t *testing.T) {
 }
 
 // TestAdminCSPClearRequiresUserCapability: clearing deletes records, so it sits behind
-// capManageUsers rather than the read-only capAny that opens the page.
+// capManageUsers rather than the read-only capAdmin that opens the page.
 func TestAdminCSPClearRequiresUserCapability(t *testing.T) {
 	t.Parallel()
 	st, ctx, ts, env, _ := cspServer(t)

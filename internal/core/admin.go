@@ -27,10 +27,10 @@ func (s *Handlers) requireCap(pick func(*store.User) bool) func(http.Handler) ht
 	}
 }
 
-// capAny is what opens the admin area: either admin capability. It must never
+// capAdmin is what opens the admin area: either admin capability. It must never
 // include CapBuildIntegrations, which goes to outside developers who get their
 // own page in account settings and nothing here.
-func capAny(u *store.User) bool     { return u.CapManageUsers || u.CapManageCatalog }
+func capAdmin(u *store.User) bool   { return u.CapManageUsers || u.CapManageCatalog }
 func capCatalog(u *store.User) bool { return u.CapManageCatalog }
 func capUsers(u *store.User) bool   { return u.CapManageUsers }
 
