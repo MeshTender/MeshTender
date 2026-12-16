@@ -38,3 +38,11 @@
   <button type="button" class="btn btn-ghost-secondary btn-icon remove-link" aria-label="Remove link">{{template "icon-trash" ""}}</button>
 </div>
 {{end}}
+
+{{/* integration-status is an integration's status as a badge, the same on the
+     developer's page and the admin's. Pass the status string. */}}
+{{define "integration-status"}}
+{{- if eq . "active"}}<span class="badge bg-green-lt" data-testid="integration-status">Approved</span>
+{{- else if eq . "disabled"}}<span class="badge bg-red-lt" data-testid="integration-status">Disabled</span>
+{{- else}}<span class="badge bg-yellow-lt" data-testid="integration-status">Waiting for approval</span>{{end -}}
+{{end}}

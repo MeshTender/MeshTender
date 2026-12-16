@@ -95,6 +95,8 @@ func (s *Handlers) Routes() chi.Router {
 			// sign-in ceremonies.
 			r.Post("/account/reauth/passkey/begin", s.Auth.ReauthPasskeyBegin)
 			r.Post("/account/reauth/passkey/finish", s.Auth.ReauthPasskeyFinish)
+			// The integration developer pages (build-integrations capability only).
+			s.integrationRoutes(r)
 		})
 
 		// Bare visits to the auth host go to the sign-in page.

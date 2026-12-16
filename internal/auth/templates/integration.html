@@ -1,0 +1,145 @@
+{{define "title"}}{{if .New}}Register an integration{{else}}{{.Integration.Name}}{{end}} · MeshTender{{end}}
+{{define "header"}}
+<div class="row g-2 align-items-center">
+  <div class="col">
+    <ol class="breadcrumb mb-2" aria-label="Breadcrumb">
+      <li class="breadcrumb-item"><a href="/account">Account settings</a></li>
+      <li class="breadcrumb-item"><a href="/account/integrations">Integrations</a></li>
+      <li class="breadcrumb-item active" aria-current="page">{{if .New}}Register{{else}}{{.Integration.Name}}{{end}}</li>
+    </ol>
+    <h1 class="page-title fs-1">{{if .New}}Register an integration{{else}}{{.Integration.Name}}{{end}}</h1>
+  </div>
+  {{if not .New}}<div class="col-auto ms-auto">{{template "integration-status" .Integration.Status}}</div>{{end}}
+</div>
+{{end}}
+{{/* One page for registering an integration and for looking after it. Once it
+     exists, the order is: whether it can be used yet, the credentials the app
+     needs, then the details an org admin sees on the consent screen. */}}
+{{define "content"}}
+<div class="row justify-content-center">
+  <div class="col-12 col-lg-8">
+
+{{if not .New}}
+{{with .Integration}}
+{{if eq .Status "pending"}}
+<div class="alert alert-info" role="status" data-testid="integration-pending">
+  {{template "icon-info-circle" "alert-icon"}}
+  <div>
+    <h3 class="alert-title">Waiting for approval</h3>
+    <div class="text-secondary">No organization can connect this until a MeshTender site admin approves it. Ask one to, once its details below are right.</div>
+  </div>
+</div>
+{{else if eq .Status "disabled"}}
+<div class="alert alert-danger" role="status" data-testid="integration-disabled">
+  {{template "icon-alert" "alert-icon"}}
+  <div>
+    <h3 class="alert-title">Disabled</h3>
+    <div class="text-secondary">A MeshTender site admin turned this off. Its tokens don't work, and no organization can connect it.</div>
+  </div>
+</div>
+{{end}}
+{{end}}
+
+<div class="card mb-3">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Credentials</h2>
+      <p class="card-subtitle">Your app sends these to MeshTender's token endpoint. Keep the secret on your server, never in a browser or a mobile app.</p>
+    </div>
+  </div>
+  <div class="card-body">
+    <div class="mb-3">
+      <div class="form-label">Client ID</div>
+      <div class="input-group">
+        <code class="form-control font-monospace" data-testid="integration-client-id">{{.Integration.ClientID}}</code>
+        <button type="button" class="btn" data-copy-prev>{{template "icon-copy" ""}}Copy</button>
+      </div>
+    </div>
+
+    {{if .NewSecret}}
+    <div class="alert alert-success mb-3" role="status">
+      {{template "icon-check" "alert-icon"}}
+      <div>
+        <h3 class="alert-title">Copy your client secret now</h3>
+        <div class="text-secondary">MeshTender only keeps a fingerprint of it, so it won't be shown again. If you lose it, generate a new one.</div>
+      </div>
+    </div>
+    <div class="mb-3">
+      <div class="form-label">Client secret</div>
+      <div class="input-group">
+        <code class="form-control font-monospace" data-testid="integration-secret">{{.NewSecret}}</code>
+        <button type="button" class="btn" data-copy-prev>{{template "icon-copy" ""}}Copy</button>
+      </div>
+    </div>
+    {{end}}
+
+    <form method="post" action="/account/integrations/{{.Integration.ClientID}}/secret" class="d-flex flex-wrap align-items-center gap-2"
+          {{if .Integration.HasSecret}}data-confirm="Generate a new secret? The current one stops working immediately, so your app will fail until you give it the new one."{{end}}>
+      <div class="flex-fill text-secondary small">
+        {{if .Integration.HasSecret}}A secret was generated {{ts .Integration.SecretRotatedAt "datetime"}}.{{else}}There's no secret yet. Your app needs one to get tokens.{{end}}
+      </div>
+      <button type="submit" class="btn" data-testid="integration-rotate-secret">{{template "icon-key" "me-1"}}{{if .Integration.HasSecret}}Generate a new secret{{else}}Generate a secret{{end}}</button>
+    </form>
+  </div>
+  <div class="card-body border-top">
+    <div class="form-label">Approved access</div>
+    {{if .Scopes}}
+    <ul class="mb-0">
+      {{range .Scopes}}<li><code>{{.Name}}</code>: {{.Description}}</li>{{end}}
+    </ul>
+    {{else}}
+    <div class="text-secondary small">None yet. A site admin chooses what an integration may ask for when they approve it.</div>
+    {{end}}
+  </div>
+</div>
+{{end}}
+
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">{{if .New}}About your integration{{else}}Details{{end}}</h2>
+      <p class="card-subtitle">The name, description and homepage are what an organization admin sees when they're asked to connect it.</p>
+    </div>
+  </div>
+  <form method="post" action="/account/integrations{{if not .New}}/{{.Integration.ClientID}}{{end}}">
+    <div class="card-body">
+      {{if .FormError}}
+      <div class="alert alert-danger" role="alert" data-testid="integration-form-error">
+        {{template "icon-alert" "alert-icon"}}
+        <div>{{.FormError}}</div>
+      </div>
+      {{end}}
+      <div class="mb-3">
+        <label class="form-label required" for="int_name">Name</label>
+        <input type="text" class="form-control" id="int_name" name="name" maxlength="80" required value="{{.Details.Name}}">
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="int_description">Description</label>
+        <textarea class="form-control" id="int_description" name="description" rows="3" maxlength="500">{{.Details.Description}}</textarea>
+        <small class="form-hint">Say what the app does and who runs it. Organization admins outside your own won't know you.</small>
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="int_homepage">Homepage</label>
+        <input type="url" class="form-control" id="int_homepage" name="homepage_url" maxlength="2000" value="{{.Details.HomepageURL}}" placeholder="https://">
+      </div>
+      <div class="mb-3">
+        <label class="form-label required" for="int_initiate">Connect URL</label>
+        <input type="url" class="form-control" id="int_initiate" name="initiate_url" maxlength="2000" required value="{{.Details.InitiateURL}}" placeholder="https://">
+        <small class="form-hint">Where MeshTender sends an organization admin who clicks Connect. Your app signs them in, then sends them to MeshTender's authorize page.</small>
+      </div>
+      <div class="mb-0">
+        <label class="form-label required" for="int_redirects">Redirect URIs</label>
+        <textarea class="form-control font-monospace" id="int_redirects" name="redirect_uris" rows="3" required placeholder="https://example.com/oauth/callback">{{.RedirectText}}</textarea>
+        <small class="form-hint">One per line, up to {{.MaxRedirects}}. MeshTender only sends authorization codes to an address that matches one of these exactly. Use https, except for http://localhost while you develop.</small>
+      </div>
+    </div>
+    <div class="card-footer d-flex">
+      {{if .New}}<a class="btn btn-link link-secondary" href="/account/integrations">Cancel</a>{{end}}
+      <button type="submit" class="btn btn-primary ms-auto" data-testid="integration-save">{{if .New}}Register{{else}}Save details{{end}}</button>
+    </div>
+  </form>
+</div>
+
+  </div>
+</div>
+{{end}}

@@ -421,6 +421,20 @@
   </div>
 </div>
 
+{{/* Only for members a site admin let build integrations. It's a link for now;
+     it becomes an entry in a settings side nav when the account page gets one. */}}
+{{if .User.CapBuildIntegrations}}
+<div class="card mt-3" data-testid="account-integrations">
+  <div class="card-body d-flex flex-wrap align-items-center gap-3">
+    <div class="flex-fill">
+      <div class="fw-bold">Integrations</div>
+      <div class="text-secondary small">Register and look after the outside apps you've built for MeshTender.</div>
+    </div>
+    <a class="btn" href="/account/integrations" data-testid="account-integrations-link">{{template "icon-plug" "me-1"}}Manage integrations</a>
+  </div>
+</div>
+{{end}}
+
 {{/* Deletion is a page, not a button here: what it removes depends on what you
      own, and that has to be shown before anyone commits to it. */}}
 <div class="card border-danger mt-3" id="danger" data-testid="danger-zone">
