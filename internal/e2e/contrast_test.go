@@ -237,7 +237,7 @@ type contrastFailure struct {
 func TestContrastMeetsWCAGAA(t *testing.T) {
 	srv := newE2EServer(t)
 	user, cookie := srv.login(t, "e2econtrast")
-	if err := srv.store.SetCapabilities(srv.ctx, user.ID, true, true); err != nil {
+	if err := srv.store.SetCapabilities(srv.ctx, user.ID, store.Capabilities{ManageUsers: true, ManageCatalog: true}); err != nil {
 		t.Fatalf("grant caps: %v", err)
 	}
 	rep, err := srv.store.CreateRepeater(srv.ctx, &store.Repeater{

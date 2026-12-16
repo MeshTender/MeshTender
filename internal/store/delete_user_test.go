@@ -349,7 +349,7 @@ func TestDeleteUserSiteAdminGuard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.SetCapabilities(ctx, first.ID, true, true); err != nil {
+	if err := st.SetCapabilities(ctx, first.ID, Capabilities{ManageUsers: true, ManageCatalog: true}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.DeleteUser(ctx, first.ID); !errors.Is(err, ErrLastSiteAdmin) {
@@ -360,7 +360,7 @@ func TestDeleteUserSiteAdminGuard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := st.SetCapabilities(ctx, second.ID, true, false); err != nil {
+	if err := st.SetCapabilities(ctx, second.ID, Capabilities{ManageUsers: true, ManageCatalog: false}); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.DeleteUser(ctx, first.ID); err != nil {

@@ -27,6 +27,9 @@ func (s *Handlers) requireCap(pick func(*store.User) bool) func(http.Handler) ht
 	}
 }
 
+// capAny is what opens the admin area: either admin capability. It must never
+// include CapBuildIntegrations, which goes to outside developers who get their
+// own page in account settings and nothing here.
 func capAny(u *store.User) bool     { return u.CapManageUsers || u.CapManageCatalog }
 func capCatalog(u *store.User) bool { return u.CapManageCatalog }
 func capUsers(u *store.User) bool   { return u.CapManageUsers }
@@ -204,11 +207,14 @@ func (s *Handlers) handleSetUserCaps(w http.ResponseWriter, r *http.Request) {
 		s.NotFound(w, r)
 		return
 	}
-	manageUsers := r.FormValue("manage_users") != ""
-	manageCatalog := r.FormValue("manage_catalog") != ""
+	caps := store.Capabilities{
+		ManageUsers:       r.FormValue("manage_users") != "",
+		ManageCatalog:     r.FormValue("manage_catalog") != "",
+		BuildIntegrations: r.FormValue("build_integrations") != "",
+	}
 
 	// Guard against removing the last user-manager.
-	if !manageUsers {
+	if !caps.ManageUsers {
 		target, err := s.Store.GetUserByID(r.Context(), id)
 		if err != nil {
 			s.NotFound(w, r)
@@ -226,7 +232,7 @@ func (s *Handlers) handleSetUserCaps(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if err := s.Store.SetCapabilities(r.Context(), id, manageUsers, manageCatalog); err != nil {
+	if err := s.Store.SetCapabilities(r.Context(), id, caps); err != nil {
 		s.ServerError(w, r, "could not save", err)
 		return
 	}

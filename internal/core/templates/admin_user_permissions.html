@@ -12,6 +12,8 @@
       <strong>Manage users</strong> = grant/revoke these capabilities (superadmin).
       <strong>Manage catalog</strong> = edit the command catalog. Neither grants access to any
       repeater — that's still per-repeater sharing.
+      <strong>Build integrations</strong> = register outside apps from account settings. It
+      doesn't open the admin area.
     </p>
     <label class="form-check">
       <input class="form-check-input" type="checkbox" name="manage_users" {{if .Account.CapManageUsers}}checked{{end}}>
@@ -20,6 +22,10 @@
     <label class="form-check">
       <input class="form-check-input" type="checkbox" name="manage_catalog" {{if .Account.CapManageCatalog}}checked{{end}}>
       <span class="form-check-label">Manage catalog</span>
+    </label>
+    <label class="form-check">
+      <input class="form-check-input" type="checkbox" name="build_integrations" {{if .Account.CapBuildIntegrations}}checked{{end}}>
+      <span class="form-check-label">Build integrations</span>
     </label>
   </div>
   <div class="modal-footer">

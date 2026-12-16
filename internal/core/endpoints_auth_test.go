@@ -207,7 +207,7 @@ func TestAdminUsersShowsLastLogin(t *testing.T) {
 	t.Parallel()
 	st, ctx, ts, h := splitServer(t)
 	admin, sess := appLogin(t, ts, st, ctx, h.app, "adminview")
-	if err := st.SetCapabilities(ctx, admin.ID, true, true); err != nil {
+	if err := st.SetCapabilities(ctx, admin.ID, store.Capabilities{ManageUsers: true, ManageCatalog: true}); err != nil {
 		t.Fatalf("set caps: %v", err)
 	}
 	if _, err := st.CreateUser(ctx, "ghostuser", ""); err != nil {

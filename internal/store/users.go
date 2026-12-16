@@ -43,6 +43,9 @@ type User struct {
 	// Instance-level capability flags.
 	CapManageUsers   bool
 	CapManageCatalog bool
+	// CapBuildIntegrations lets the user register integrations from their
+	// account settings. It deliberately opens nothing in the admin area.
+	CapBuildIntegrations bool
 	// LastLoginAt is the most recent successful sign-in, or nil if the account has
 	// never logged in since the column was added.
 	LastLoginAt *time.Time
@@ -57,13 +60,13 @@ func (u *User) Name() string {
 	return u.Username
 }
 
-const userCols = `id, username, display_name, password_hash, bio, location, callsign, timezone, email, email_verified_at, cap_manage_users, cap_manage_catalog, last_login_at, created_at`
+const userCols = `id, username, display_name, password_hash, bio, location, callsign, timezone, email, email_verified_at, cap_manage_users, cap_manage_catalog, cap_build_integrations, last_login_at, created_at`
 
 func scanUser(row pgx.Row) (*User, error) {
 	var u User
 	if err := row.Scan(&u.ID, &u.Username, &u.DisplayName, &u.PasswordHash,
 		&u.Bio, &u.Location, &u.Callsign, &u.Timezone, &u.Email, &u.EmailVerifiedAt,
-		&u.CapManageUsers, &u.CapManageCatalog, &u.LastLoginAt, &u.CreatedAt); err != nil {
+		&u.CapManageUsers, &u.CapManageCatalog, &u.CapBuildIntegrations, &u.LastLoginAt, &u.CreatedAt); err != nil {
 		return nil, err
 	}
 	return &u, nil
@@ -160,23 +163,32 @@ func (s *Store) createUser(ctx context.Context, id int64, username, displayName 
 	// Bootstrap: the first account (when no one yet manages users) becomes the
 	// instance superadmin, atomically.
 	tag, err := s.pool.Exec(ctx, `
-		UPDATE users SET cap_manage_users = TRUE, cap_manage_catalog = TRUE
+		UPDATE users SET cap_manage_users = TRUE, cap_manage_catalog = TRUE, cap_build_integrations = TRUE
 		WHERE id = $1 AND NOT EXISTS (SELECT 1 FROM users WHERE cap_manage_users AND id <> $1)`,
 		u.ID)
 	if err != nil {
 		return nil, fmt.Errorf("bootstrap caps: %w", err)
 	}
 	if tag.RowsAffected() > 0 {
-		u.CapManageUsers, u.CapManageCatalog = true, true
+		u.CapManageUsers, u.CapManageCatalog, u.CapBuildIntegrations = true, true, true
 	}
 	return u, nil
 }
 
+// Capabilities are a user's instance-level capability flags, as one value so
+// setting them can't transpose two booleans.
+type Capabilities struct {
+	ManageUsers       bool
+	ManageCatalog     bool
+	BuildIntegrations bool
+}
+
 // SetCapabilities updates a user's instance capability flags.
-func (s *Store) SetCapabilities(ctx context.Context, userID int64, manageUsers, manageCatalog bool) error {
+func (s *Store) SetCapabilities(ctx context.Context, userID int64, c Capabilities) error {
 	_, err := s.pool.Exec(ctx,
-		`UPDATE users SET cap_manage_users = $2, cap_manage_catalog = $3 WHERE id = $1`,
-		userID, manageUsers, manageCatalog)
+		`UPDATE users SET cap_manage_users = $2, cap_manage_catalog = $3, cap_build_integrations = $4
+		WHERE id = $1`,
+		userID, c.ManageUsers, c.ManageCatalog, c.BuildIntegrations)
 	if err != nil {
 		return fmt.Errorf("set capabilities: %w", err)
 	}
@@ -222,13 +234,15 @@ const (
 	UserCapAny      UserCapFilter = ""         // no filter
 	UserCapManagers UserCapFilter = "managers" // cap_manage_users
 	UserCapCatalog  UserCapFilter = "catalog"  // cap_manage_catalog
-	UserCapNone     UserCapFilter = "none"     // no capabilities
+	// UserCapIntegrations is cap_build_integrations.
+	UserCapIntegrations UserCapFilter = "integrations"
+	UserCapNone         UserCapFilter = "none" // no capabilities
 )
 
 // NormalizeUserCapFilter coerces an untrusted capability filter to a known value.
 func NormalizeUserCapFilter(s string) UserCapFilter {
 	switch UserCapFilter(s) {
-	case UserCapManagers, UserCapCatalog, UserCapNone:
+	case UserCapManagers, UserCapCatalog, UserCapIntegrations, UserCapNone:
 		return UserCapFilter(s)
 	default:
 		return UserCapAny
@@ -278,8 +292,10 @@ func (s *Store) ListUsersPage(ctx context.Context, p UserListParams) ([]*User, b
 		where = append(where, "cap_manage_users")
 	case UserCapCatalog:
 		where = append(where, "cap_manage_catalog")
+	case UserCapIntegrations:
+		where = append(where, "cap_build_integrations")
 	case UserCapNone:
-		where = append(where, "NOT cap_manage_users AND NOT cap_manage_catalog")
+		where = append(where, "NOT cap_manage_users AND NOT cap_manage_catalog AND NOT cap_build_integrations")
 	}
 
 	// login_key coalesces last_login_at so the last-login sort can keyset over a

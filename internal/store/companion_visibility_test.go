@@ -45,9 +45,19 @@ func TestMeshCoreLinksBecomePublicCompanions(t *testing.T) {
 	st, ctx := orgTestStore(t)
 	migrateTo(t, st, ctx, 53)
 
-	alice := mustUser(t, st, ctx, "linkalice")
-	bob := mustUser(t, st, ctx, "linkbob")
-	carol := mustUser(t, st, ctx, "linkcarol")
+	// Users are inserted by hand: CreateUser reads today's users columns, which
+	// the schema at version 53 doesn't have yet.
+	oldUser := func(name string) int64 {
+		t.Helper()
+		var id int64
+		if err := st.pool.QueryRow(ctx, `INSERT INTO users (username) VALUES ($1) RETURNING id`, name).Scan(&id); err != nil {
+			t.Fatalf("insert user %s: %v", name, err)
+		}
+		return id
+	}
+	alice := oldUser("linkalice")
+	bob := oldUser("linkbob")
+	carol := oldUser("linkcarol")
 	exec := func(sql string, args ...any) {
 		t.Helper()
 		if _, err := st.pool.Exec(ctx, sql, args...); err != nil {

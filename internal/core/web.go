@@ -125,7 +125,7 @@ func NewServer(st *store.Store, authSvc *auth.Service, idSvc *identity.Service, 
 			if err != nil {
 				return "", false, "", false
 			}
-			return u.Name(), u.CapManageUsers || u.CapManageCatalog, u.Timezone, true
+			return u.Name(), capAny(u), u.Timezone, true
 		},
 		LookupTXT: net.LookupTXT,
 		// Read once here rather than per request: it hashes the executable, and

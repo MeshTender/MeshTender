@@ -31,7 +31,7 @@ func TestFilterControlsPrecedeTheList(t *testing.T) {
 	}
 	user := seedSession(t, ts, st, ctx, jar, "filterorder")
 	// The admin user list needs the manage-users capability to render at all.
-	if err := st.SetCapabilities(ctx, user.ID, true, true); err != nil {
+	if err := st.SetCapabilities(ctx, user.ID, store.Capabilities{ManageUsers: true, ManageCatalog: true}); err != nil {
 		t.Fatalf("grant capabilities: %v", err)
 	}
 	// Each of these pages renders its filter sidebar only when it has content, so the

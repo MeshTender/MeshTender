@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/MeshTender/MeshTender/internal/store"
 )
 
 // TestAdminUsersFilterSearchAndModals covers the reworked admin users page:
@@ -15,14 +17,14 @@ func TestAdminUsersFilterSearchAndModals(t *testing.T) {
 	t.Parallel()
 	st, ctx, ts, h := splitServer(t)
 	admin, sess := appLogin(t, ts, st, ctx, h.app, "adminz")
-	if err := st.SetCapabilities(ctx, admin.ID, true, true); err != nil {
+	if err := st.SetCapabilities(ctx, admin.ID, store.Capabilities{ManageUsers: true, ManageCatalog: true}); err != nil {
 		t.Fatalf("set caps: %v", err)
 	}
 	mgr, err := st.CreateUser(ctx, "mgruser", "")
 	if err != nil {
 		t.Fatalf("create mgr: %v", err)
 	}
-	if err := st.SetCapabilities(ctx, mgr.ID, true, false); err != nil {
+	if err := st.SetCapabilities(ctx, mgr.ID, store.Capabilities{ManageUsers: true, ManageCatalog: false}); err != nil {
 		t.Fatalf("caps: %v", err)
 	}
 	if _, err := st.CreateUser(ctx, "plainuser", ""); err != nil {

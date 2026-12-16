@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/MeshTender/MeshTender/internal/buildinfo"
+	"github.com/MeshTender/MeshTender/internal/store"
 	"github.com/MeshTender/MeshTender/internal/web"
 )
 
@@ -105,7 +106,7 @@ func TestAdminBuildPageRequiresCapability(t *testing.T) {
 	// CreateUser bootstraps the FIRST account in a database to full capabilities,
 	// so this has to be cleared explicitly — otherwise the fixture is an admin and
 	// the test passes for the wrong reason (see TestIdentityBackupRequiresAdmin).
-	if err := st.SetCapabilities(ctx, u.ID, false, false); err != nil {
+	if err := st.SetCapabilities(ctx, u.ID, store.Capabilities{ManageUsers: false, ManageCatalog: false}); err != nil {
 		t.Fatalf("clear capabilities: %v", err)
 	}
 
@@ -130,7 +131,7 @@ func TestAdminBuildPageShowsDigest(t *testing.T) {
 	st, ctx, ts, h, _ := splitServerWith(t, true, cfg)
 
 	admin, sess := appLogin(t, ts, st, ctx, h.app, "buildadmin")
-	if err := st.SetCapabilities(ctx, admin.ID, true, true); err != nil {
+	if err := st.SetCapabilities(ctx, admin.ID, store.Capabilities{ManageUsers: true, ManageCatalog: true}); err != nil {
 		t.Fatalf("set caps: %v", err)
 	}
 
@@ -188,7 +189,7 @@ func TestAdminBuildPageIsLinkedFromAdmin(t *testing.T) {
 	t.Parallel()
 	st, ctx, ts, h := splitServer(t)
 	admin, sess := appLogin(t, ts, st, ctx, h.app, "adminlinks")
-	if err := st.SetCapabilities(ctx, admin.ID, true, true); err != nil {
+	if err := st.SetCapabilities(ctx, admin.ID, store.Capabilities{ManageUsers: true, ManageCatalog: true}); err != nil {
 		t.Fatalf("set caps: %v", err)
 	}
 
@@ -204,7 +205,7 @@ func TestAdminBuildPageHandlesUnstampedBuild(t *testing.T) {
 	t.Parallel()
 	st, ctx, ts, h := splitServer(t)
 	admin, sess := appLogin(t, ts, st, ctx, h.app, "adminunstamped")
-	if err := st.SetCapabilities(ctx, admin.ID, true, true); err != nil {
+	if err := st.SetCapabilities(ctx, admin.ID, store.Capabilities{ManageUsers: true, ManageCatalog: true}); err != nil {
 		t.Fatalf("set caps: %v", err)
 	}
 

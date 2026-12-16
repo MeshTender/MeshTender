@@ -22,7 +22,7 @@ func identityAdmin(t *testing.T, username string) (*store.Store, context.Context
 		t.Fatalf("cookiejar: %v", err)
 	}
 	u := seedSession(t, ts, st, ctx, jar, username)
-	if err := st.SetCapabilities(ctx, u.ID, true, false); err != nil {
+	if err := st.SetCapabilities(ctx, u.ID, store.Capabilities{ManageUsers: true, ManageCatalog: false}); err != nil {
 		t.Fatalf("grant capabilities: %v", err)
 	}
 	return st, ctx, ts, h, jar.Cookies(mustURL(t, ts.URL))
@@ -41,7 +41,7 @@ func TestIdentityBackupRequiresAdmin(t *testing.T) {
 	// CreateUser bootstraps the FIRST account in a database to full capabilities, so
 	// this has to be cleared explicitly — otherwise the fixture is an admin and the
 	// test passes for the wrong reason.
-	if err := st.SetCapabilities(ctx, u.ID, false, false); err != nil {
+	if err := st.SetCapabilities(ctx, u.ID, store.Capabilities{ManageUsers: false, ManageCatalog: false}); err != nil {
 		t.Fatalf("clear capabilities: %v", err)
 	}
 	cookies := jar.Cookies(mustURL(t, ts.URL))

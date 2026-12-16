@@ -237,7 +237,7 @@ func TestAdminCSPPageDefaultsToPageViolations(t *testing.T) {
 	st, ctx, ts, env, _ := cspServer(t)
 
 	u, cookie := appLogin(t, ts, st, ctx, env.app, "cspadmin")
-	if err := st.SetCapabilities(ctx, u.ID, true, true); err != nil {
+	if err := st.SetCapabilities(ctx, u.ID, store.Capabilities{ManageUsers: true, ManageCatalog: true}); err != nil {
 		t.Fatalf("grant caps: %v", err)
 	}
 
@@ -280,7 +280,7 @@ func TestAdminCSPPageRejectsUnknownSourceFilter(t *testing.T) {
 	st, ctx, ts, env, _ := cspServer(t)
 
 	u, cookie := appLogin(t, ts, st, ctx, env.app, "cspadmin2")
-	if err := st.SetCapabilities(ctx, u.ID, true, true); err != nil {
+	if err := st.SetCapabilities(ctx, u.ID, store.Capabilities{ManageUsers: true, ManageCatalog: true}); err != nil {
 		t.Fatalf("grant caps: %v", err)
 	}
 	if err := st.RecordCSPReports(ctx, []store.CSPReport{{
@@ -313,7 +313,7 @@ func TestAdminCSPClearRequiresUserCapability(t *testing.T) {
 
 	// Catalog-only admin: may view, may not clear, and must not be shown the button.
 	catalogAdmin, catalogCookie := appLogin(t, ts, st, ctx, env.app, "cspcatalog")
-	if err := st.SetCapabilities(ctx, catalogAdmin.ID, false, true); err != nil {
+	if err := st.SetCapabilities(ctx, catalogAdmin.ID, store.Capabilities{ManageUsers: false, ManageCatalog: true}); err != nil {
 		t.Fatalf("grant caps: %v", err)
 	}
 	if body := getBody(t, ts, env.app, "/admin/csp", catalogCookie); strings.Contains(body, "/admin/csp/clear") {
@@ -334,7 +334,7 @@ func TestAdminCSPClearRequiresUserCapability(t *testing.T) {
 
 	// A manage-users admin can clear.
 	userAdmin, userCookie := appLogin(t, ts, st, ctx, env.app, "cspusers")
-	if err := st.SetCapabilities(ctx, userAdmin.ID, true, false); err != nil {
+	if err := st.SetCapabilities(ctx, userAdmin.ID, store.Capabilities{ManageUsers: true, ManageCatalog: false}); err != nil {
 		t.Fatalf("grant caps: %v", err)
 	}
 	if body := getBody(t, ts, env.app, "/admin/csp", userCookie); !strings.Contains(body, "/admin/csp/clear") {

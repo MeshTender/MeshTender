@@ -20,6 +20,7 @@
       {{if eq .ID $.Self}}<span class="badge bg-azure-lt">you</span>{{end}}
       {{if .CapManageUsers}}<span class="badge bg-purple-lt">manage users</span>{{end}}
       {{if .CapManageCatalog}}<span class="badge bg-teal-lt">manage catalog</span>{{end}}
+      {{if .CapBuildIntegrations}}<span class="badge bg-orange-lt">build integrations</span>{{end}}
     </div>
     <div class="text-secondary small">
       Joined {{ts .CreatedAt "date"}} · Last login: {{if .LastLoginAt}}{{ts .LastLoginAt "datetime"}}{{else}}never{{end}}
@@ -88,6 +89,7 @@
               <option value=""{{if eq .Cap ""}} selected{{end}}>All users</option>
               <option value="managers"{{if eq .Cap "managers"}} selected{{end}}>User managers</option>
               <option value="catalog"{{if eq .Cap "catalog"}} selected{{end}}>Catalog managers</option>
+              <option value="integrations"{{if eq .Cap "integrations"}} selected{{end}}>Integration builders</option>
               <option value="none"{{if eq .Cap "none"}} selected{{end}}>No capabilities</option>
             </select>
           </div>

@@ -348,7 +348,7 @@ func recoveryAdmin(t *testing.T) (*store.Store, context.Context, *httptest.Serve
 	t.Helper()
 	st, ctx, ts, h, sender := splitServerMail(t)
 	admin, sess := appLogin(t, ts, st, ctx, h.app, "recoveradmin")
-	if err := st.SetCapabilities(ctx, admin.ID, true, false); err != nil {
+	if err := st.SetCapabilities(ctx, admin.ID, store.Capabilities{ManageUsers: true, ManageCatalog: false}); err != nil {
 		t.Fatalf("set caps: %v", err)
 	}
 	target := passkeyOnlyUser(t, st, ctx, "needshelp")
@@ -512,7 +512,7 @@ func TestAdminRecoveryRequiresManageUsers(t *testing.T) {
 	st, ctx, ts, h := splitServer(t)
 	target := passkeyOnlyUser(t, st, ctx, "target")
 	catalog, catSess := appLogin(t, ts, st, ctx, h.app, "catalogonly")
-	if err := st.SetCapabilities(ctx, catalog.ID, false, true); err != nil {
+	if err := st.SetCapabilities(ctx, catalog.ID, store.Capabilities{ManageUsers: false, ManageCatalog: true}); err != nil {
 		t.Fatalf("caps: %v", err)
 	}
 	_, plainSess := appLogin(t, ts, st, ctx, h.app, "plain")

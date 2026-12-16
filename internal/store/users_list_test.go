@@ -37,34 +37,36 @@ func TestListUsersFilterSearchSort(t *testing.T) {
 	t.Parallel()
 	st, ctx := orgTestStore(t)
 
-	// The first account created bootstraps both manage caps; make it a throwaway
+	// The first account created bootstraps every capability; make it a throwaway
 	// so the accounts under test have exactly the caps we set.
 	if _, err := st.CreateUser(ctx, "zzz-root", ""); err != nil {
 		t.Fatalf("bootstrap user: %v", err)
 	}
-	mk := func(name string, manageUsers, manageCatalog bool) *User {
+	mk := func(name string, caps Capabilities) *User {
 		u, err := st.CreateUser(ctx, name, name+" display")
 		if err != nil {
 			t.Fatalf("create %s: %v", name, err)
 		}
-		if manageUsers || manageCatalog {
-			if err := st.SetCapabilities(ctx, u.ID, manageUsers, manageCatalog); err != nil {
-				t.Fatalf("caps %s: %v", name, err)
-			}
+		if err := st.SetCapabilities(ctx, u.ID, caps); err != nil {
+			t.Fatalf("caps %s: %v", name, err)
 		}
 		return u
 	}
-	alice := mk("alice", true, false)
-	bob := mk("bob", false, true)
-	carol := mk("carol", false, false)
+	alice := mk("alice", Capabilities{ManageUsers: true})
+	bob := mk("bob", Capabilities{ManageCatalog: true})
+	carol := mk("carol", Capabilities{})
+	dave := mk("dave", Capabilities{BuildIntegrations: true})
 
-	// Capability filter: zzz-root has both caps (bootstrap), so it counts under
-	// both managers and catalog.
+	// Capability filter: zzz-root has every cap (bootstrap), so it counts under
+	// each filter.
 	if got := collectUsers(t, st, ctx, UserListParams{Cap: UserCapManagers}); len(got) != 2 {
 		t.Fatalf("managers filter = %d users, want 2 (zzz-root, alice)", len(got))
 	}
 	if got := collectUsers(t, st, ctx, UserListParams{Cap: UserCapCatalog}); len(got) != 2 {
 		t.Fatalf("catalog filter = %d users, want 2 (zzz-root, bob)", len(got))
+	}
+	if got := collectUsers(t, st, ctx, UserListParams{Cap: UserCapIntegrations}); len(got) != 2 || got[0].ID != dave.ID {
+		t.Fatalf("integrations filter = %v, want zzz-root and dave", got)
 	}
 	none := collectUsers(t, st, ctx, UserListParams{Cap: UserCapNone})
 	if len(none) != 1 || none[0].ID != carol.ID {
