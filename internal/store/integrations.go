@@ -286,3 +286,73 @@ func nonNilStrings(s []string) []string {
 	}
 	return s
 }
+
+// IntegrationsPageSize is how many integrations one admin list page shows.
+const IntegrationsPageSize = 50
+
+// IntegrationListing is an integration as the site admin sees it: with its
+// owner's username ("" once they've deleted their account) and how many
+// organizations have it connected right now.
+type IntegrationListing struct {
+	Integration
+	OwnerUsername string
+	ConnectedOrgs int
+}
+
+const integrationListingSelect = `SELECT ` + integrationColumns + `,
+	coalesce((SELECT u.username FROM users u WHERE u.id = integrations.owner_id), ''),
+	(SELECT count(*) FROM integration_grants g
+	 WHERE g.integration_id = integrations.id AND g.revoked_at IS NULL)
+	FROM integrations`
+
+func scanIntegrationListing(r pgx.Row) (IntegrationListing, error) {
+	var l IntegrationListing
+	i, err := scanIntegration(r, &l.OwnerUsername, &l.ConnectedOrgs)
+	l.Integration = i
+	return l, err
+}
+
+// ListIntegrationsPage returns one page of every integration, newest first,
+// optionally only those with status, keyset-paginated on id: pass the last
+// id of the previous page as beforeID (0 for the first page). more is true
+// when another page follows.
+func (s *Store) ListIntegrationsPage(ctx context.Context, status string, beforeID int64) (page []IntegrationListing, more bool, err error) {
+	rows, err := s.pool.Query(ctx, integrationListingSelect+`
+		WHERE ($1 = '' OR status = $1) AND ($2 = 0 OR id < $2)
+		ORDER BY id DESC
+		LIMIT $3`, status, beforeID, IntegrationsPageSize+1)
+	if err != nil {
+		return nil, false, fmt.Errorf("list integrations: %w", err)
+	}
+	page, err = collectRows(rows, scanIntegrationListing)
+	if err != nil {
+		return nil, false, fmt.Errorf("list integrations: %w", err)
+	}
+	if len(page) > IntegrationsPageSize {
+		return page[:IntegrationsPageSize], true, nil
+	}
+	return page, false, nil
+}
+
+// GetIntegrationListing returns one integration, by client_id, as the admin
+// sees it.
+func (s *Store) GetIntegrationListing(ctx context.Context, clientID string) (IntegrationListing, error) {
+	l, err := scanIntegrationListing(s.pool.QueryRow(ctx,
+		integrationListingSelect+` WHERE client_id = $1`, clientID))
+	return l, notFoundOr(err, "get integration")
+}
+
+// SetIntegrationOwner hands an integration to another member: for when its
+// owner deleted their account, or someone else takes it over. It doesn't
+// check the new owner's MaxIntegrationsPerOwner; a site admin decides.
+func (s *Store) SetIntegrationOwner(ctx context.Context, id, ownerID int64) error {
+	tag, err := s.pool.Exec(ctx,
+		`UPDATE integrations SET owner_id = $2, updated_at = now() WHERE id = $1`, id, ownerID)
+	if err != nil {
+		return fmt.Errorf("set integration owner: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return nil
+}

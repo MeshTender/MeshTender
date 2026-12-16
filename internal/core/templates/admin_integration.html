@@ -1,0 +1,101 @@
+{{define "title"}}{{.Integration.Name}} · Integrations · Admin · MeshTender{{end}}
+{{define "header"}}
+<div class="row g-2 align-items-center">
+  <div class="col">
+    <ol class="breadcrumb mb-2" aria-label="Breadcrumb"><li class="breadcrumb-item"><a href="/admin">Admin</a></li><li class="breadcrumb-item"><a href="/admin/integrations">Integrations</a></li><li class="breadcrumb-item active" aria-current="page">{{.Integration.Name}}</li></ol>
+    <h1 class="page-title fs-1">{{.Integration.Name}}</h1>
+  </div>
+  <div class="col-auto ms-auto">{{template "integration-status" .Integration.Status}}</div>
+</div>
+{{end}}
+{{/* What the owner registered first, since that's what approval is judging; then
+     the decision; then the rarer housekeeping. */}}
+{{define "content"}}
+{{with .Integration}}
+<div class="row row-cards">
+  <div class="col-12 col-lg-7">
+    <div class="card">
+      <div class="card-header"><h2 class="card-title">What the owner registered</h2></div>
+      <div class="list-group list-group-flush">
+        <div class="list-group-item">
+          <div class="text-secondary small">Description</div>
+          <div>{{if .Description}}{{.Description}}{{else}}<span class="text-secondary">None</span>{{end}}</div>
+        </div>
+        <div class="list-group-item">
+          <div class="text-secondary small">Homepage</div>
+          <div>{{if .HomepageURL}}<a href="{{.HomepageURL}}" target="_blank" rel="noopener noreferrer">{{.HomepageURL}}</a>{{else}}<span class="text-secondary">None</span>{{end}}</div>
+        </div>
+        <div class="list-group-item">
+          <div class="text-secondary small">Connect URL</div>
+          <div class="font-monospace text-break">{{.InitiateURL}}</div>
+        </div>
+        <div class="list-group-item">
+          <div class="text-secondary small">Redirect URIs</div>
+          {{range .RedirectURIs}}<div class="font-monospace text-break" data-testid="admin-integration-redirect">{{.}}</div>{{end}}
+        </div>
+        <div class="list-group-item">
+          <div class="text-secondary small">Client ID</div>
+          <div class="font-monospace">{{.ClientID}}</div>
+        </div>
+        <div class="list-group-item">
+          <div class="text-secondary small">Owner</div>
+          <div>{{if .OwnerUsername}}@{{.OwnerUsername}}{{else}}<span class="text-secondary">No owner. Their account was deleted.</span>{{end}}</div>
+        </div>
+        <div class="list-group-item">
+          <div class="text-secondary small">Client secret</div>
+          <div>{{if .HasSecret}}Generated {{ts .SecretRotatedAt "datetime"}}{{else}}<span class="text-secondary">Not generated yet, so it can't get tokens.</span>{{end}}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-5">
+    <div class="card mb-3">
+      <div class="card-header"><h2 class="card-title">Approval</h2></div>
+      <form method="post" action="/admin/integrations/{{.ClientID}}/approve">
+        <div class="card-body">
+          <p class="text-secondary">
+            {{if eq .Status "active"}}Approved {{ts .ApprovedAt "datetime"}}. {{.ConnectedOrgs}} {{if eq .ConnectedOrgs 1}}organization has{{else}}organizations have{{end}} it connected.
+            {{else if eq .Status "disabled"}}Disabled. {{.ConnectedOrgs}} {{if eq .ConnectedOrgs 1}}organization still has{{else}}organizations still have{{end}} it connected, but its tokens don't work until you approve it again.
+            {{else}}Not approved yet. No organization can connect it.{{end}}
+          </p>
+          <div class="form-label">It may ask organizations for</div>
+          {{range $.Scopes}}
+          <label class="form-check">
+            <input class="form-check-input" type="checkbox" name="scope" value="{{.Name}}"{{if .Checked}} checked{{end}} data-testid="admin-integration-scope">
+            <span class="form-check-label"><code>{{.Name}}</code><span class="d-block text-secondary small">{{.Description}}</span></span>
+          </label>
+          {{end}}
+        </div>
+        <div class="card-footer d-flex gap-2">
+          <button type="submit" class="btn btn-primary" data-testid="admin-integration-approve">{{if eq .Status "active"}}Save access{{else}}Approve{{end}}</button>
+        </div>
+      </form>
+      {{if eq .Status "active"}}
+      <form method="post" action="/admin/integrations/{{.ClientID}}/disable" class="card-footer"
+            data-confirm="Disable {{.Name}}? Every organization's connection stops working immediately.">
+        <button type="submit" class="btn text-danger-emphasis" data-testid="admin-integration-disable">Disable</button>
+        <span class="text-secondary small ms-2">Every organization's connection stops working until you approve it again.</span>
+      </form>
+      {{end}}
+    </div>
+
+    <div class="card">
+      <div class="card-header"><h2 class="card-title">Owner</h2></div>
+      <form method="post" action="/admin/integrations/{{.ClientID}}/owner">
+        <div class="card-body">
+          <label class="form-label" for="int_owner">Hand it to another member</label>
+          <div class="input-group">
+            <span class="input-group-text">@</span>
+            <input type="text" class="form-control" id="int_owner" name="username" data-1p-ignore required autocomplete="off" data-testid="admin-integration-owner">
+            <button type="submit" class="btn">Change owner</button>
+          </div>
+          <small class="form-hint">They need the build-integrations capability. The owner can edit its details and generate its secret.</small>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{{end}}
+<a class="back-link mt-3" href="/admin/integrations">{{template "icon-arrow-left" "me-1"}}Back to integrations</a>
+{{end}}

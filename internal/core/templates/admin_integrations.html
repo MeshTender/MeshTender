@@ -1,0 +1,46 @@
+{{define "title"}}Integrations · Admin · MeshTender{{end}}
+{{define "header"}}
+<div class="row g-2 align-items-center">
+  <div class="col">
+    <div class="page-pretitle">Administration</div>
+    <h1 class="page-title fs-1">Integrations</h1>
+  </div>
+  <div class="col-auto ms-auto d-print-none">
+    <div class="btn-group" role="group" aria-label="Filter by status">
+      <a class="btn{{if eq .Status ""}} btn-primary{{end}}" href="/admin/integrations">All</a>
+      <a class="btn{{if eq .Status "pending"}} btn-primary{{end}}" href="/admin/integrations?status=pending" data-testid="filter-pending">Waiting</a>
+      <a class="btn{{if eq .Status "active"}} btn-primary{{end}}" href="/admin/integrations?status=active">Approved</a>
+      <a class="btn{{if eq .Status "disabled"}} btn-primary{{end}}" href="/admin/integrations?status=disabled">Disabled</a>
+    </div>
+  </div>
+</div>
+{{end}}
+{{define "content"}}
+<p class="text-secondary">
+  Members with the build-integrations capability register these from their account settings. An
+  integration can't be connected to any organization until you approve it.
+</p>
+<div class="card">
+  {{if .Integrations}}
+  <div class="list-group list-group-flush">
+    {{range .Integrations}}
+    <a class="list-group-item list-group-item-action d-flex align-items-center flex-wrap gap-2" href="/admin/integrations/{{.ClientID}}" data-testid="admin-integration-row">
+      {{template "icon-plug" "text-secondary"}}
+      <div class="flex-fill">
+        <div>{{.Name}}</div>
+        <div class="text-secondary small">
+          {{if .OwnerUsername}}@{{.OwnerUsername}}{{else}}No owner{{end}} · registered {{ts .CreatedAt "date"}}
+          · {{.ConnectedOrgs}} {{if eq .ConnectedOrgs 1}}organization{{else}}organizations{{end}} connected
+        </div>
+      </div>
+      {{template "integration-status" .Status}}
+    </a>
+    {{end}}
+  </div>
+  {{else}}
+  {{template "empty-state" (dict "Title" "No integrations" "Line" "Nothing matches this filter." "Compact" true "TestID" "admin-integrations-empty")}}
+  {{end}}
+</div>
+{{if .NextPage}}<a class="btn mt-3" href="{{.NextPage}}" data-testid="admin-integrations-next">Older integrations</a>{{end}}
+<a class="back-link mt-3" href="/admin">{{template "icon-arrow-left" "me-1"}}Back to admin</a>
+{{end}}

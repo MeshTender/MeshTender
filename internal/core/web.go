@@ -405,6 +405,13 @@ func (s *Handlers) appRouter() chi.Router {
 				r.With(s.requireCap(capUsers)).Get("/identity", s.pageIdentityBackup)
 				r.With(s.requireCap(capUsers)).Post("/identity/export", s.handleExportIdentity)
 				r.With(s.requireCap(capUsers)).Post("/identity/restore", s.handleRestoreIdentity)
+				// Integrations. capUsers: letting an outside app ask organizations
+				// for their data is as much trust as granting capabilities.
+				r.With(s.requireCap(capUsers)).Get("/integrations", s.pageAdminIntegrations)
+				r.With(s.requireCap(capUsers)).Get("/integrations/{clientID}", s.pageAdminIntegration)
+				r.With(s.requireCap(capUsers)).Post("/integrations/{clientID}/approve", s.handleApproveIntegration)
+				r.With(s.requireCap(capUsers)).Post("/integrations/{clientID}/disable", s.handleDisableIntegration)
+				r.With(s.requireCap(capUsers)).Post("/integrations/{clientID}/owner", s.handleSetIntegrationOwner)
 			})
 		})
 	})

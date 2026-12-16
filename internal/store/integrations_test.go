@@ -167,3 +167,59 @@ func TestIntegrationOutlivesOwner(t *testing.T) {
 		t.Fatalf("after owner deleted: %+v, %v", got, err)
 	}
 }
+
+// TestListIntegrationsPage: newest first, filtered by status, paged by id, and
+// each row carries its owner's username and how many orgs have it connected.
+func TestListIntegrationsPage(t *testing.T) {
+	t.Parallel()
+	f := newOAuthFixture(t) // f.app is approved, owned by "odev"
+	f.connect(t)
+	var made []Integration
+	for n := range IntegrationsPageSize {
+		// A new owner each time: one owner can only have MaxIntegrationsPerOwner.
+		owner := mustUser(t, f.st, f.ctx, fmt.Sprintf("listdev%d", n))
+		made = append(made, mustIntegration(t, f.st, owner, fmt.Sprintf("Bulk %d", n)))
+	}
+
+	page, more, err := f.st.ListIntegrationsPage(f.ctx, "", 0)
+	if err != nil || len(page) != IntegrationsPageSize || !more || page[0].ID != made[len(made)-1].ID {
+		t.Fatalf("first page: %d rows, more=%v, err=%v", len(page), more, err)
+	}
+	if want := fmt.Sprintf("listdev%d", IntegrationsPageSize-1); page[0].OwnerUsername != want {
+		t.Fatalf("owner username = %q", page[0].OwnerUsername)
+	}
+	rest, more, err := f.st.ListIntegrationsPage(f.ctx, "", page[len(page)-1].ID)
+	if err != nil || len(rest) != 1 || more || rest[0].ID != f.app.ID || rest[0].ConnectedOrgs != 1 {
+		t.Fatalf("second page = %+v, more=%v, err=%v", rest, more, err)
+	}
+	active, _, err := f.st.ListIntegrationsPage(f.ctx, IntegrationActive, 0)
+	if err != nil || len(active) != 1 || active[0].ID != f.app.ID {
+		t.Fatalf("active filter = %+v, %v", active, err)
+	}
+
+	l, err := f.st.GetIntegrationListing(f.ctx, f.app.ClientID)
+	if err != nil || l.ConnectedOrgs != 1 || l.OwnerUsername != "odev" {
+		t.Fatalf("listing = %+v, %v", l, err)
+	}
+	if _, err := f.st.GetIntegrationListing(f.ctx, "nope"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("unknown: %v", err)
+	}
+}
+
+// TestSetIntegrationOwner hands an integration to someone else.
+func TestSetIntegrationOwner(t *testing.T) {
+	t.Parallel()
+	st, ctx := orgTestStore(t)
+	a := mustUser(t, st, ctx, "ownera")
+	b := mustUser(t, st, ctx, "ownerb")
+	i := mustIntegration(t, st, a, "Handed over")
+	if err := st.SetIntegrationOwner(ctx, i.ID, b); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := st.GetIntegration(ctx, i.ID); got.OwnerID == nil || *got.OwnerID != b {
+		t.Fatalf("owner = %v", got.OwnerID)
+	}
+	if err := st.SetIntegrationOwner(ctx, 0, b); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("missing: %v", err)
+	}
+}
